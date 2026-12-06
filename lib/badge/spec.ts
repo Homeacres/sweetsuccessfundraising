@@ -1,3 +1,4 @@
+import { blockedBadgeFields } from "@/lib/badge/brand-names";
 import type { ColourMood } from "@/lib/badge/ideas";
 
 /** Finished die-cut circle. 1.65 in at 600 dpi. */
@@ -117,7 +118,7 @@ export function badgeInitials(groupName: string, fundraiserName: string): string
   return words.slice(0, 3).map((word) => word[0] ?? "").join("").toUpperCase();
 }
 
-export type BadgeIssue = "flavour" | "fundraiser_empty" | "fundraiser_long" | "group_long" | "rights";
+export type BadgeIssue = "flavour" | "fundraiser_empty" | "fundraiser_long" | "group_long" | "fundraiser_brand" | "group_brand" | "rights";
 
 export function issuesForLock(input: {
   flavour: FlavourId | null;
@@ -132,6 +133,9 @@ export function issuesForLock(input: {
   if (!fundraiser) issues.push("fundraiser_empty");
   else if ([...fundraiser].length > NAME_MAX) issues.push("fundraiser_long");
   if ([...input.groupName.trim()].length > NAME_MAX) issues.push("group_long");
+  const blocked = blockedBadgeFields({ fundraiserName: input.fundraiserName, groupName: input.groupName });
+  if (blocked.includes("fundraiserName")) issues.push("fundraiser_brand");
+  if (blocked.includes("groupName")) issues.push("group_brand");
   if (input.hasLogo && !input.rights) issues.push("rights");
   return issues;
 }

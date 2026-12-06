@@ -2,6 +2,7 @@ import { deflateSync } from "node:zlib";
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { fitCurvedLabel, heroRadius, maxArcSpan, placeArcText } from "@/lib/badge/arc-text";
+import { CANDY_BRANDS, brandInText } from "@/lib/badge/brand-names";
 import { applyLogoPalette, contrastRatio, logoColoursFromSamples, readableLogoCombo } from "@/lib/badge/logo-colours";
 import { fetchPublic, PublicUrlError } from "@/lib/badge/fetch-public";
 import { dominantColors } from "@/lib/badge/image-color";
@@ -302,6 +303,35 @@ describe("logo colour extraction", () => {
     expect(next.text).toBe(combo.text);
     expect(next.outline).toBe(combo.outline);
     expect(next.fundraiserName).toBe("Celly Crunch");
+  });
+});
+
+describe("candy brand guard", () => {
+  it("blocks disguised brand names and lets every idea name through", () => {
+    expect(brandInText("Skittles")).toBeTruthy();
+    expect(brandInText("sk1ttles")).toBeTruthy();
+    expect(brandInText("skit tles")).toBeTruthy();
+    expect(brandInText("skittle's")).toBeTruthy();
+    expect(brandInText("Jolly Rancher")).toBeTruthy();
+    expect(brandInText("m&m")).toBeTruthy();
+    expect(brandInText("M and Ms")).toBeTruthy();
+    expect(brandInText("sour-patch")).toBeTruthy();
+    expect(brandInText("life savers")).toBeTruthy();
+    expect(brandInText("sweet tarts")).toBeTruthy();
+    expect(brandInText("marshmallow night")).toBeNull();
+    expect(brandInText("Celly Crunch")).toBeNull();
+    expect(brandInText("First Position Crunch")).toBeNull();
+    for (const brand of CANDY_BRANDS) expect(brandInText(brand), brand).toBeTruthy();
+    for (const list of Object.values(BADGE_IDEAS)) {
+      for (const name of list.names) expect(brandInText(name), name).toBeNull();
+    }
+    expect(issuesForLock({
+      flavour: "berry",
+      fundraiserName: "sk1ttles",
+      groupName: "River Hawks",
+      hasLogo: false,
+      rights: false,
+    })).toContain("fundraiser_brand");
   });
 });
 

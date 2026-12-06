@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
+import { brandInText } from "@/lib/badge/brand-names";
 import { drawBadge, type BadgeFonts } from "@/lib/badge/draw";
 import { applyLogoPalette, coloursFromLogoUrl, readableLogoCombo } from "@/lib/badge/logo-colours";
 import { BADGE_IDEAS } from "@/lib/badge/ideas";
@@ -39,6 +40,7 @@ function issueMessage(issue: BadgeIssue): string {
   if (issue === "flavour") return BADGE_COPY.needFlavour;
   if (issue === "fundraiser_empty") return BADGE_COPY.needFundraiser;
   if (issue === "fundraiser_long" || issue === "group_long") return BADGE_COPY.nameTooLong;
+  if (issue === "fundraiser_brand" || issue === "group_brand") return BADGE_COPY.brandBlocked;
   return BADGE_COPY.needRights;
 }
 
@@ -295,6 +297,19 @@ export function BadgeBuilder() {
     setLockNote("");
     try {
       const printable = printableDesign(design);
+      const reviewed = await fetch("/api/badge/names", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ fundraiserName: printable.fundraiserName, groupName: printable.groupName }),
+      });
+      const verdict = (await reviewed.json()) as { ok?: boolean; code?: string };
+      if (!reviewed.ok || !verdict.ok) {
+        setIssues(collectIssues());
+        setLockNote(verdict.code === "brand" ? BADGE_COPY.brandBlocked : BADGE_COPY.downloadFailed);
+        dialogRef.current?.close();
+        setLocking(false);
+        return;
+      }
       const fonts = readFonts();
       const [printBlob, previewBlob] = await Promise.all([
         renderPng(printable, BADGE_SHEET_PX, fonts),
@@ -340,14 +355,34 @@ export function BadgeBuilder() {
 
   return (
     <div className="badge-layout">
-      <div className="badge-stage" id="badge-preview">
-        <canvas ref={canvasRef} className="badge-canvas" role="img" aria-label={BADGE_COPY.previewAlt} />
-        {locked ? null : (
-          <>
-            <p className="muted" id="badge-safe-hint">{BADGE_COPY.safeHint}</p>
-            <p className="muted">{BADGE_COPY.cutHint}</p>
-          </>
-        )}
+      <div className="badge-preview-col">
+        <div className="badge-stage" id="badge-preview">
+          <canvas ref={canvasRef} className="badge-canvas" role="img" aria-label={BADGE_COPY.previewAlt} />
+          {locked ? null : (
+            <>
+              <p className="muted" id="badge-safe-hint">{BADGE_COPY.safeHint}</p>
+              <p className="muted">{BADGE_COPY.cutHint}</p>
+            </>
+          )}
+        </div>
+        <fieldset className="badge-fields badge-names" id="badge-names" disabled={locked}>
+          <TextField
+            id="fundraiser-name"
+            label={BADGE_COPY.fundraiserLabel}
+            help={BADGE_COPY.fundraiserHelp}
+            value={design.fundraiserName}
+            error={brandInText(design.fundraiserName) ? BADGE_COPY.brandBlocked : ""}
+            onChange={(value) => update({ fundraiserName: value })}
+          />
+          <TextField
+            id="group-name"
+            label={BADGE_COPY.groupLabel}
+            help={BADGE_COPY.groupHelp}
+            value={design.groupName}
+            error={brandInText(design.groupName) ? BADGE_COPY.brandBlocked : ""}
+            onChange={(value) => update({ groupName: value })}
+          />
+        </fieldset>
       </div>
 
       <div className="badge-controls">
@@ -381,21 +416,6 @@ export function BadgeBuilder() {
               ))}
             </div>
           </div>
-
-          <TextField
-            id="fundraiser-name"
-            label={BADGE_COPY.fundraiserLabel}
-            help={BADGE_COPY.fundraiserHelp}
-            value={design.fundraiserName}
-            onChange={(value) => update({ fundraiserName: value })}
-          />
-          <TextField
-            id="group-name"
-            label={BADGE_COPY.groupLabel}
-            help={BADGE_COPY.groupHelp}
-            value={design.groupName}
-            onChange={(value) => update({ groupName: value })}
-          />
 
           <div className="badge-field">
             <label>{BADGE_COPY.logoSourceLabel}</label>
@@ -549,7 +569,7 @@ export function BadgeBuilder() {
           {locked ? null : (
             <div className="badge-actions">
               <button type="button" className="btn btn-ghost" onClick={onPreview}>{BADGE_COPY.preview}</button>
-              <button type="button" className="btn btn-gold" onClick={openLock}>{BADGE_COPY.lock}</button>
+              <button type="button" className="btn btn-gold" onClick={openLock} disabled={Boolean(brandInText(design.fundraiserName) || brandInText(design.groupName))}>{BADGE_COPY.lock}</button>
             </div>
           )}
         </fieldset>
@@ -570,12 +590,13 @@ export function BadgeBuilder() {
   );
 }
 
-function TextField({ id, label, help, value, onChange }: { id: string; label: string; help: string; value: string; onChange: (value: string) => void }) {
+function TextField({ id, label, help, value, error, onChange }: { id: string; label: string; help: string; value: string; error?: string; onChange: (value: string) => void }) {
   return (
     <div className="badge-field">
       <label htmlFor={id}>{label}</label>
       <p className="muted" id={`${id}-help`}>{help}</p>
-      <input id={id} aria-describedby={`${id}-help`} maxLength={NAME_MAX} value={value} onChange={(event) => onChange(event.target.value)} />
+      <input id={id} aria-describedby={`${id}-help`} aria-invalid={Boolean(error)} maxLength={NAME_MAX} value={value} onChange={(event) => onChange(event.target.value)} />
+      {error ? <p className="alert error" role="alert">{error}</p> : null}
     </div>
   );
 }

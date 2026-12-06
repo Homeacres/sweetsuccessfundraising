@@ -85,6 +85,7 @@ export const BADGE_COPY = {
   needFlavour: "Please pick a flavour first. That sets the ring colour.",
   needRights: "Please confirm you have the right to use this logo.",
   needFundraiser: "Please add a fundraiser name.",
+  brandBlocked: "[PLACEHOLDER — CORA] Please don't use candy brand names on your badge.",
   downloadFailed: "We couldn’t prepare the download. Please try again.",
   rateLimit: "Please wait a moment and try again.",
 
