@@ -1,8 +1,8 @@
 /**
  * Draft idea lists (copy v1). Not official bag or product names.
- * Delete one quoted line from `names` to remove that suggestion.
- * "Use this idea" fills Original, Berry, and Sour from the chosen line and the next two.
- * The owner may cut some names before organizers see this page.
+ * Each set is Original, then Berry, then Sour. Delete one set to remove that suggestion.
+ * "Use this idea" fills all three names from the chosen set. Shuffle moves to the next set.
+ * HELD_NAMES is not shown. The owner has not decided whether those names come back.
  * Colour moods stay off the three flavour rings (#EA580C, #DC2626, #84CC16).
  */
 
@@ -15,29 +15,44 @@ export type ColourMood = {
   outline: boolean;
 };
 
+/** Original, Berry, Sour. */
+export type NameSet = readonly [string, string, string];
+
 export type IdeaList = {
-  names: readonly string[];
+  sets: readonly NameSet[];
   moods: readonly ColourMood[];
 };
 
-/** Original, Berry, then Sour, starting at `start` and wrapping the list. */
-export function ideaNamesAt(names: readonly string[], start: number): { original: string; berry: string; sour: string } {
-  const count = names.length;
-  const at = (offset: number) => (count ? names[(start + offset) % count] : "");
-  return { original: at(0), berry: at(1), sour: at(2) };
+export function namesFromSet(set: NameSet): { original: string; berry: string; sour: string } {
+  return { original: set[0], berry: set[1], sour: set[2] };
 }
+
+/** Next set, wrapping to the first. */
+export function cycleSetIndex(index: number, count: number): number {
+  if (count <= 0) return 0;
+  return (index + 1) % count;
+}
+
+export const HELD_NAMES = [
+  "First Position Crunch",
+  "Pointe Crunch",
+  "Barn Burner Crunch",
+  "Rink Rainbows",
+  "Schoolyard Crunch",
+  "Yearbook Crunch",
+  "Fellowship Crunch",
+  "Choir Crunch",
+  "Camp Crunch",
+  "Knot Crunch",
+  "Champion Crunch",
+  "Rainbow Crunch",
+] as const;
 
 export const BADGE_IDEAS = {
   dance: {
-    names: [
-      "Spotlight Crunch",
-      "Curtain Call Crunch",
-      "Kick Line Crunch",
-      "First Position Crunch",
-      "Recital Rainbows",
-      "Centre Stage Crunch",
-      "Pointe Crunch",
-      "Encore Crunch",
+    sets: [
+      ["Spotlight Crunch", "Curtain Call Crunch", "Encore Crunch"],
+      ["Kick Line Crunch", "Centre Stage Crunch", "Recital Rainbows"],
     ],
     moods: [
       { name: "Spotlight", background: "#0F172A", accent: "#F8FAFC", text: "#FFFFFF", outline: true },
@@ -46,15 +61,9 @@ export const BADGE_IDEAS = {
     ],
   },
   hockey: {
-    names: [
-      "Celly Crunch",
-      "Hat Trick Crunch",
-      "Breakaway Crunch",
-      "Puck Drop Crunch",
-      "Barn Burner Crunch",
-      "Overtime Crunch",
-      "Rink Rainbows",
-      "Power Play Crunch",
+    sets: [
+      ["Puck Drop Crunch", "Power Play Crunch", "Overtime Crunch"],
+      ["Breakaway Crunch", "Hat Trick Crunch", "Celly Crunch"],
     ],
     moods: [
       { name: "Ice", background: "#F0F9FF", accent: "#1E3A5F", text: "#0F172A", outline: false },
@@ -63,15 +72,9 @@ export const BADGE_IDEAS = {
     ],
   },
   school: {
-    names: [
-      "Spirit Crunch",
-      "Pep Rally Crunch",
-      "Pop Quiz Crunch",
-      "Recess Rainbows",
-      "Homeroom Crunch",
-      "Schoolyard Crunch",
-      "Pride Crunch",
-      "Yearbook Crunch",
+    sets: [
+      ["Homeroom Crunch", "Recess Rainbows", "Pop Quiz Crunch"],
+      ["Spirit Crunch", "Pep Rally Crunch", "Pride Crunch"],
     ],
     moods: [
       { name: "Chalkboard", background: "#1C1917", accent: "#F5F5F4", text: "#FAFAF9", outline: true },
@@ -80,15 +83,9 @@ export const BADGE_IDEAS = {
     ],
   },
   church: {
-    names: [
-      "Kindness Crunch",
-      "Potluck Crunch",
-      "Fellowship Crunch",
-      "Open Door Crunch",
-      "Welcome Crunch",
-      "Together Crunch",
-      "Choir Crunch",
-      "Gathering Crunch",
+    sets: [
+      ["Welcome Crunch", "Kindness Crunch", "Together Crunch"],
+      ["Open Door Crunch", "Potluck Crunch", "Gathering Crunch"],
     ],
     moods: [
       { name: "Quiet", background: "#FFFBEB", accent: "#44403C", text: "#1C1917", outline: false },
@@ -97,15 +94,9 @@ export const BADGE_IDEAS = {
     ],
   },
   scouts: {
-    names: [
-      "Camp Crunch",
-      "Trail Crunch",
-      "Campfire Crunch",
-      "Compass Crunch",
-      "Adventure Crunch",
-      "Campout Crunch",
-      "Night Hike Crunch",
-      "Knot Crunch",
+    sets: [
+      ["Trail Crunch", "Compass Crunch", "Night Hike Crunch"],
+      ["Campout Crunch", "Campfire Crunch", "Adventure Crunch"],
     ],
     moods: [
       { name: "Trail", background: "#14532D", accent: "#F0FDF4", text: "#FFFFFF", outline: true },
@@ -114,15 +105,9 @@ export const BADGE_IDEAS = {
     ],
   },
   other: {
-    names: [
-      "Team Crunch",
-      "Victory Crunch",
-      "Club Crunch",
-      "Champion Crunch",
-      "Rainbow Crunch",
-      "Sideline Crunch",
-      "Celebration Crunch",
-      "Group Crunch",
+    sets: [
+      ["Team Crunch", "Club Crunch", "Group Crunch"],
+      ["Sideline Crunch", "Victory Crunch", "Celebration Crunch"],
     ],
     moods: [
       { name: "Clean", background: "#FFFFFF", accent: "#111827", text: "#111827", outline: false },

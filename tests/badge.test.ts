@@ -6,7 +6,7 @@ import { CANDY_BRANDS, brandInText } from "@/lib/badge/brand-names";
 import { applyLogoPalette, contrastRatio, logoColoursFromSamples, readableLogoCombo } from "@/lib/badge/logo-colours";
 import { fetchPublic, PublicUrlError } from "@/lib/badge/fetch-public";
 import { dominantColors } from "@/lib/badge/image-color";
-import { BADGE_IDEAS, ideaNamesAt } from "@/lib/badge/ideas";
+import { BADGE_IDEAS, HELD_NAMES, cycleSetIndex, namesFromSet } from "@/lib/badge/ideas";
 import { lookupWebsite } from "@/lib/badge/lookup";
 import { cssColorToHex, parseLogoPage } from "@/lib/badge/logo-html";
 import { BADGE_COPY, FLAVOUR_LABELS } from "@/lib/badge/copy";
@@ -111,12 +111,12 @@ describe("locked flavour ring", () => {
       outline: true,
       logoDataUrl: "data:image/png;base64,iVBORw0KGgo",
     };
-    const names = ideaNamesAt(BADGE_IDEAS.hockey.names, 0);
+    const names = namesFromSet(BADGE_IDEAS.hockey.sets[0]);
     const next = applyIdea(design, names, BADGE_IDEAS.hockey.moods[0]);
     expect(next.names).toEqual({
-      original: "Celly Crunch",
-      berry: "Hat Trick Crunch",
-      sour: "Breakaway Crunch",
+      original: "Puck Drop Crunch",
+      berry: "Power Play Crunch",
+      sour: "Overtime Crunch",
     });
     expect(next.groupName).toBe("River Hawks");
     expect(next.outline).toBe(BADGE_IDEAS.hockey.moods[0].outline);
@@ -126,10 +126,13 @@ describe("locked flavour ring", () => {
     expect(paintColours(designForFlavour(next, "berry")).ring).toBe(RINGS.berry);
     expect(paintColours(designForFlavour(next, "sour")).ring).toBe(RINGS.sour);
     expect(designForFlavour(next, "berry")).not.toHaveProperty("ring");
-    const wrapped = ideaNamesAt(BADGE_IDEAS.hockey.names, BADGE_IDEAS.hockey.names.length - 1);
-    expect(wrapped.original).toBe("Power Play Crunch");
-    expect(wrapped.berry).toBe("Celly Crunch");
-    expect(wrapped.sour).toBe("Hat Trick Crunch");
+    expect(namesFromSet(BADGE_IDEAS.hockey.sets[1])).toEqual({
+      original: "Breakaway Crunch",
+      berry: "Hat Trick Crunch",
+      sour: "Celly Crunch",
+    });
+    expect(cycleSetIndex(0, BADGE_IDEAS.hockey.sets.length)).toBe(1);
+    expect(cycleSetIndex(1, BADGE_IDEAS.hockey.sets.length)).toBe(0);
   });
 });
 
@@ -193,21 +196,27 @@ describe("badge copy and idea lists", () => {
     expect(FLAVOUR_LABELS.original).toBe("Original (orange rim)");
     expect(FLAVOUR_LABELS.berry).toBe("Berry (red rim)");
     expect(FLAVOUR_LABELS.sour).toBe("Sour (lime rim)");
-    expect(BADGE_COPY.intro).toContain("thin rim");
+    expect(BADGE_COPY.intro).toBe("Design three round badges for your group, one for each flavour: Original, Berry and Sour. Each outer ring is set by its flavour’s colour and stays put. Everything inside is yours. Your group name, logo and colours carry across all three, and each one gets its own name.");
+    expect(BADGE_COPY.downloadBundle).toBe("Download all files");
+    expect(BADGE_COPY.downloadBundleHelp).toBe("A zip with all three print files and previews.");
+    expect(readFileSync("lib/badge/copy.ts", "utf8")).not.toContain("PLACEHOLDER");
     expect(BADGE_COPY.productsHeading).toBe("Name your products");
     expect(BADGE_COPY.productsHelp).toBe("You’ll be offering all three flavours, so give each one its own name. This is your chance to personalize your fundraiser. Please refrain from using candy brand names.");
     expect(BADGE_COPY.backgroundHelp).toContain("inside the rim");
     expect(NAME_MAX).toBe(22);
 
     const rings = new Set<string>(Object.values(RINGS));
+    const shown = new Set<string>();
     for (const list of Object.values(BADGE_IDEAS)) {
-      expect(list.names.length).toBeGreaterThan(0);
-      expect(list.names.length).toBeLessThanOrEqual(8);
-      expect(new Set(list.names).size).toBe(list.names.length);
+      expect(list.sets.length).toBeGreaterThan(0);
       expect(list.moods).toHaveLength(3);
-      for (const name of list.names) {
-        expect([...name].length).toBeLessThanOrEqual(22);
-        expect(name.trim()).toBe(name);
+      for (const set of list.sets) {
+        expect(set).toHaveLength(3);
+        for (const name of set) {
+          expect([...name].length).toBeLessThanOrEqual(22);
+          expect(name.trim()).toBe(name);
+          shown.add(name);
+        }
       }
       const outlines = new Set(list.moods.map((mood) => mood.outline));
       expect(outlines.size).toBeGreaterThan(0);
@@ -219,6 +228,8 @@ describe("badge copy and idea lists", () => {
         }
       }
     }
+    expect(shown.size).toBe(36);
+    for (const name of HELD_NAMES) expect(shown.has(name), name).toBe(false);
 
     const files = [
       "lib/badge/copy.ts",
@@ -359,8 +370,12 @@ describe("candy brand guard", () => {
     }
     for (const brand of CANDY_BRANDS) expect(brandInText(brand), brand).toBeTruthy();
     for (const list of Object.values(BADGE_IDEAS)) {
-      for (const name of list.names) expect(brandInText(name), name).toBeNull();
+      for (const set of list.sets) {
+        for (const name of set) expect(brandInText(name), name).toBeNull();
+      }
     }
+    for (const name of HELD_NAMES) expect(brandInText(name), name).toBeNull();
+    expect(readFileSync("components/BadgeBuilder.tsx", "utf8")).not.toContain("HELD_NAMES");
     expect(issuesForLock({
       names: { original: "Camp Crunch", berry: "sk1ttles", sour: "Sour Crunch" },
       groupName: "River Hawks",

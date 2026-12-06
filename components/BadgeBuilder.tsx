@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { brandInText } from "@/lib/badge/brand-names";
 import { drawBadge, type BadgeFonts } from "@/lib/badge/draw";
-import { BADGE_IDEAS, ideaNamesAt } from "@/lib/badge/ideas";
+import { BADGE_IDEAS, cycleSetIndex, namesFromSet } from "@/lib/badge/ideas";
 import { applyLogoPalette, coloursFromLogoUrl, readableLogoCombo } from "@/lib/badge/logo-colours";
 import { BADGE_COPY, FLAVOUR_LABELS, GROUP_TYPES, type GroupTypeId } from "@/lib/badge/copy";
 import {
@@ -79,8 +79,7 @@ export function BadgeBuilder() {
   const [fileNote, setFileNote] = useState("");
   const [ideasOpen, setIdeasOpen] = useState(false);
   const [groupType, setGroupType] = useState<GroupTypeId>("dance");
-  const [nameOrder, setNameOrder] = useState<string[]>([...BADGE_IDEAS.dance.names]);
-  const [nameIndex, setNameIndex] = useState(0);
+  const [setIndex, setSetIndex] = useState(0);
   const [moodIndex, setMoodIndex] = useState(0);
   const [issues, setIssues] = useState<BadgeIssue[]>([]);
   const [locked, setLocked] = useState(false);
@@ -162,8 +161,7 @@ export function BadgeBuilder() {
   }, [design.logoDataUrl]);
 
   useEffect(() => {
-    setNameOrder([...BADGE_IDEAS[groupType].names]);
-    setNameIndex(0);
+    setSetIndex(0);
     setMoodIndex(0);
   }, [groupType]);
 
@@ -273,22 +271,14 @@ export function BadgeBuilder() {
 
   function useIdea() {
     const mood = BADGE_IDEAS[groupType].moods[moodIndex];
-    if (!nameOrder.length || !mood || locked) return;
-    const names = ideaNamesAt(nameOrder, nameIndex);
-    setDesign((current) => applyIdea(current, names, mood));
+    const set = BADGE_IDEAS[groupType].sets[setIndex];
+    if (!set || !mood || locked) return;
+    setDesign((current) => applyIdea(current, namesFromSet(set), mood));
     setIssues([]);
   }
 
   function shuffleIdeas() {
-    const next = [...nameOrder];
-    for (let index = next.length - 1; index > 0; index -= 1) {
-      const swap = Math.floor(Math.random() * (index + 1));
-      [next[index], next[swap]] = [next[swap], next[index]];
-    }
-    const selected = nameOrder[nameIndex];
-    setNameOrder(next);
-    const kept = next.indexOf(selected);
-    setNameIndex(kept >= 0 ? kept : 0);
+    setSetIndex((index) => cycleSetIndex(index, BADGE_IDEAS[groupType].sets.length));
   }
 
   function collectIssues(): BadgeIssue[] {
@@ -393,7 +383,7 @@ export function BadgeBuilder() {
     dialogRef.current?.close();
   }
 
-  const ideaNames = nameOrder;
+  const ideaSets = BADGE_IDEAS[groupType].sets;
   const moods = BADGE_IDEAS[groupType].moods;
   const brandHit = FLAVOUR_IDS.some((flavour) => brandInText(design.names[flavour])) || Boolean(brandInText(design.groupName));
   const issueLines = [...new Set(issues.map(issueMessage))];
@@ -443,6 +433,7 @@ export function BadgeBuilder() {
             <p className="badge-signoff">{BADGE_COPY.signOff}</p>
             <div className="badge-actions">
               <a className="btn btn-gold" href={lockedFiles.bundle} download={BUNDLE_FILENAME}>{BADGE_COPY.downloadBundle}</a>
+              <p className="muted">{BADGE_COPY.downloadBundleHelp}</p>
             </div>
             <div className="badge-download-list">
               {FLAVOUR_IDS.map((id) => (
@@ -610,9 +601,9 @@ export function BadgeBuilder() {
                   ))}
                 </select>
                 <div className="idea-names" role="radiogroup" aria-label={BADGE_COPY.productsHeading}>
-                  {ideaNames.map((name, index) => (
-                    <button key={name} type="button" role="radio" aria-checked={index === nameIndex} onClick={() => setNameIndex(index)}>
-                      {name}
+                  {ideaSets.map((set, index) => (
+                    <button key={set.join("|")} type="button" role="radio" aria-checked={index === setIndex} onClick={() => setSetIndex(index)}>
+                      {set.map((name) => <span key={name}>{name}</span>)}
                     </button>
                   ))}
                 </div>

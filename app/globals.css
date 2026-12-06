@@ -382,6 +382,7 @@ th, td { text-align: left; padding: 8px 6px; border-bottom: 1px solid var(--line
 .badge-choices { display: grid; gap: 8px; }
 .flavour-picks, .idea-names, .idea-moods { display: grid; gap: 8px; }
 .idea-names, .idea-moods { margin-top: 12px; }
+.idea-names button { flex-direction: column; align-items: flex-start; gap: 2px; height: auto; }
 .flavour-picks button, .idea-names button, .idea-moods button, .outline-toggle button {
   display: flex; align-items: center; gap: 10px;
   min-height: 48px; padding: 10px 12px; text-align: left;

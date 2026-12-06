@@ -7,7 +7,7 @@
 export const BADGE_COPY = {
   pageTitle: "Design your group’s round badge",
   intro:
-    "[PLACEHOLDER — CORA] Each flavour has a thin rim in its own colour, so the sticker can be matched to the right bag. Those rims stay put. You name all three. Everything inside is yours: the names, logo, and colours.",
+    "Design three round badges for your group, one for each flavour: Original, Berry and Sour. Each outer ring is set by its flavour’s colour and stays put. Everything inside is yours. Your group name, logo and colours carry across all three, and each one gets its own name.",
   signOff: "The Sweet Success Family",
 
   safeHint: "Keep names and logos inside the dotted line so they aren’t cut.",
@@ -66,7 +66,8 @@ export const BADGE_COPY = {
   startOver: "Start over",
   downloadPreview: "Download preview",
   downloadPrint: "Download print file",
-  downloadBundle: "[PLACEHOLDER — CORA] Download all files",
+  downloadBundle: "Download all files",
+  downloadBundleHelp: "A zip with all three print files and previews.",
 
   rights: "I have the right to use this logo.",
 
