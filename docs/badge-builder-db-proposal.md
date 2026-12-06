@@ -4,7 +4,7 @@ This file is a proposal. Do not run the SQL. Do not create the storage bucket. T
 
 ## What the page does today
 
-The organizer picks one of three flavours. That choice sets the outer ring, and they cannot change the ring colour:
+The organizer picks one of three flavours. That choice sets a thin rim at the edge of the sticker, and they cannot change the rim colour:
 
 | Flavour | Ring |
 | --- | --- |
@@ -12,11 +12,11 @@ The organizer picks one of three flavours. That choice sets the outer ring, and 
 | Berry | `#DC2626` |
 | Sour | `#84CC16` |
 
-Everything inside the ring is theirs: fundraiser name, group name, logo, background, accent, text colour, and text outline. They can upload a PNG or JPG, or paste a website so the server can suggest a logo and colours. They have to tick “I have the right to use this logo.” before a design with a logo can be locked.
+Everything inside the rim is theirs: fundraiser name, group name, logo, background, accent, text colour, and text outline. They can upload a PNG or JPG, or paste a website so the server can suggest a logo and colours. They have to tick “I have the right to use this logo.” before a design with a logo can be locked.
 
 Locking builds two files and offers them as downloads:
 
-- Print file: 1050×1050 PNG at 600 dpi. The die-cut circle is 990×990 pixels, which is 1.65 inches. An extra 30 pixels (0.05 inch) of the ring colour sits outside that circle so the cut does not leave a gap. Pixels outside the full circle are transparent. This is the file to drop into the PTCreate four-up (2×2) template for the Primera LX610 sheet.
+- Print file: 1050×1050 PNG at 600 dpi. The die-cut circle is 990×990 pixels, which is 1.65 inches. The rim is 42 pixels (0.07 inch) on the finished sticker, and that same colour continues through an extra 30 pixels (0.05 inch) outside the circle so a slightly off cut still shows the flavour. Pixels outside the full circle are transparent. This is the file to drop into the PTCreate four-up (2×2) template for the Primera LX610 sheet.
 - Preview file: the same picture at 350×350, for a quick look.
 
 No prices and no dates are drawn on either file.

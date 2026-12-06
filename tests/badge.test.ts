@@ -20,6 +20,9 @@ import {
   LOGO_MAX_BYTES,
   NAME_MAX,
   NEUTRAL_RING,
+  RIM_IN,
+  RIM_PX,
+  SAFE_MARGIN_PX,
   applyIdea,
   badgeLayout,
   dataUrlLooksLikePngOrJpeg,
@@ -133,13 +136,23 @@ describe("badge export dimensions", () => {
     expect(BADGE_SHEET_PX / BADGE_PREVIEW_PX).toBe(3);
     expect(BADGE_PREVIEW_PX).toBeLessThan(BADGE_CUT_PX);
 
+    expect(RIM_IN).toBe(0.07);
+    expect(Math.round(RIM_IN * BADGE_DPI)).toBe(RIM_PX);
+    expect(RIM_PX).toBeGreaterThanOrEqual(35);
+    expect(RIM_PX).toBeLessThanOrEqual(50);
+    expect(RIM_IN).toBeGreaterThanOrEqual(0.06);
+    expect(RIM_IN).toBeLessThanOrEqual(0.08);
+
     const print = badgeLayout(BADGE_SHEET_PX);
     expect(print.cutR * 2).toBe(990);
     expect(print.bleedR * 2).toBe(1050);
+    expect(print.cutR - print.innerR).toBe(RIM_PX);
+    expect(print.bleedR - print.innerR).toBe(RIM_PX + BADGE_BLEED_PX);
+    expect(print.innerR - print.safeR).toBe(SAFE_MARGIN_PX);
     expect(print.safeR).toBeLessThan(print.innerR);
     expect(print.innerR).toBeLessThan(print.cutR);
     expect(print.cutR).toBeLessThan(print.bleedR);
-    expect(print.cutR - print.safeR).toBeGreaterThanOrEqual(36);
+    expect(print.safeR).toBeGreaterThan(print.cutR * 0.8);
 
     const preview = badgeLayout(BADGE_PREVIEW_PX);
     expect(preview.cutR * 2).toBe(330);
@@ -153,6 +166,7 @@ describe("badge export dimensions", () => {
     expect(draw).toContain("paintColours");
     expect(draw).not.toContain("design.ring");
     expect(draw).toContain("if (guides)");
+    expect(draw).not.toContain("strokeStyle = paint.accent");
   });
 });
 
@@ -161,9 +175,12 @@ describe("badge copy and idea lists", () => {
     expect(BADGE_COPY.rights).toBe("I have the right to use this logo.");
     expect(BADGE_COPY.lockTitle).toBe("Lock this design?");
     expect(BADGE_COPY.signOff).toBe("The Sweet Success Family");
-    expect(FLAVOUR_LABELS.original).toBe("Original (orange ring)");
-    expect(FLAVOUR_LABELS.berry).toBe("Berry (red ring)");
-    expect(FLAVOUR_LABELS.sour).toBe("Sour (lime ring)");
+    expect(FLAVOUR_LABELS.original).toBe("Original (orange rim)");
+    expect(FLAVOUR_LABELS.berry).toBe("Berry (red rim)");
+    expect(FLAVOUR_LABELS.sour).toBe("Sour (lime rim)");
+    expect(BADGE_COPY.intro).toContain("thin rim");
+    expect(BADGE_COPY.flavourHelp).toContain("thin rim");
+    expect(BADGE_COPY.backgroundHelp).toContain("inside the rim");
     expect(NAME_MAX).toBe(22);
 
     const rings = new Set<string>(Object.values(RINGS));

@@ -16,10 +16,15 @@ export const BADGE_PREVIEW_PX = 350;
 export const PRINT_FILENAME = "rainbow-shells-badge-print.png";
 export const PREVIEW_FILENAME = "rainbow-shells-badge-preview.png";
 
-/** Inner edge of the flavour ring, as a fraction of the cut radius. Matches the sample ring roughly. */
-export const RING_INNER_RATIO = 0.64;
-/** Dotted safe circle, as a fraction of the inner radius. Names and logos stay inside it. */
-export const SAFE_INNER_RATIO = 0.86;
+/**
+ * Flavour rim on the finished sticker. 0.07 in (42 px at 600 dpi) sits in the
+ * 0.06–0.08 in range. The same colour continues out through the bleed.
+ */
+export const RIM_IN = 0.07;
+export const RIM_PX = 42;
+/** Space between the rim and the dotted safe line, so names stay off the cut. 0.05 in. */
+export const SAFE_MARGIN_IN = 0.05;
+export const SAFE_MARGIN_PX = 30;
 
 export const NAME_MAX = 22;
 export const LOGO_MAX_BYTES = 2 * 1024 * 1024;
@@ -142,14 +147,15 @@ export type BadgeLayout = {
 export function badgeLayout(sheetPx: number): BadgeLayout {
   const scale = sheetPx / BADGE_SHEET_PX;
   const cutR = (BADGE_CUT_PX / 2) * scale;
-  const innerR = cutR * RING_INNER_RATIO;
+  const rim = RIM_PX * scale;
+  const innerR = cutR - rim;
   return {
     cx: sheetPx / 2,
     cy: sheetPx / 2,
     bleedR: sheetPx / 2,
     cutR,
     innerR,
-    safeR: innerR * SAFE_INNER_RATIO,
+    safeR: innerR - SAFE_MARGIN_PX * scale,
   };
 }
 

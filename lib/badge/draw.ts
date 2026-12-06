@@ -79,24 +79,12 @@ export function paintBadge(ctx: CanvasRenderingContext2D, design: BadgeDesign, l
   ctx.fillStyle = paint.background;
   ctx.fill();
 
-  ctx.beginPath();
-  ctx.arc(cx, cy, cutR * 0.9, 0, Math.PI * 2);
-  ctx.strokeStyle = paint.accent;
-  ctx.lineWidth = Math.max(1, cutR * 0.012);
-  ctx.stroke();
-
-  ctx.beginPath();
-  ctx.arc(cx, cy, innerR, 0, Math.PI * 2);
-  ctx.strokeStyle = paint.accent;
-  ctx.lineWidth = Math.max(2, cutR * 0.045);
-  ctx.stroke();
-
   const fundraiser = design.fundraiserName.trim();
   const group = design.groupName.trim();
   const maxWidth = safeR * 1.7;
-  const nameSize = fundraiser ? fitSize(ctx, fundraiser, 800, sheetPx * 0.072, sheetPx * 0.028, maxWidth, display) : 0;
-  const groupSize = group ? fitSize(ctx, group, 700, sheetPx * 0.04, sheetPx * 0.02, maxWidth, display) : 0;
-  let logoBox = logo ? (fundraiser ? safeR * 0.62 : safeR * 1.2) : 0;
+  const nameSize = fundraiser ? fitSize(ctx, fundraiser, 800, sheetPx * 0.1, sheetPx * 0.032, maxWidth, display) : 0;
+  const groupSize = group ? fitSize(ctx, group, 700, sheetPx * 0.048, sheetPx * 0.022, maxWidth, display) : 0;
+  let logoBox = logo ? (fundraiser ? safeR * 0.42 : safeR * 0.9) : 0;
   const gap = sheetPx * 0.02;
   const underline = fundraiser ? Math.max(2, sheetPx * 0.008) : 0;
   let block = logoBox + (logoBox ? gap : 0) + nameSize + (underline ? gap * 0.45 + underline : 0) + (groupSize ? gap * 0.7 + groupSize : 0);

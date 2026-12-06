@@ -7,7 +7,7 @@
 export const BADGE_COPY = {
   pageTitle: "Design your group’s round badge",
   intro:
-    "Pick a flavour and we’ll set the outer ring to that colour — that part stays put. Everything inside is yours: the names, logo, and colours.",
+    "Pick a flavour and we’ll add a thin rim in that colour, so the sticker can be matched to the right bag. That rim stays put. Everything inside is yours: the names, logo, and colours.",
   signOff: "The Sweet Success Family",
 
   safeHint: "Keep names and logos inside the dotted line so they aren’t cut.",
@@ -16,10 +16,10 @@ export const BADGE_COPY = {
 
   flavourLabel: "Flavour",
   flavourHelp:
-    "The outer ring colour is set by the flavour you pick and stays put. Original is orange, Berry is red, and Sour is lime.",
-  flavourOriginal: "Original (orange ring)",
-  flavourBerry: "Berry (red ring)",
-  flavourSour: "Sour (lime ring)",
+    "A thin rim at the edge is set by the flavour you pick and stays put. Original is orange, Berry is red, and Sour is lime.",
+  flavourOriginal: "Original (orange rim)",
+  flavourBerry: "Berry (red rim)",
+  flavourSour: "Sour (lime rim)",
 
   fundraiserLabel: "Fundraiser name",
   fundraiserHelp: "The name in the middle of the badge. Keep it short so it’s easy to read.",
@@ -31,7 +31,7 @@ export const BADGE_COPY = {
   logoHelp: "Optional. A simple, high-contrast image works best on a small badge. Please use a PNG or JPG.",
 
   backgroundLabel: "Background colour",
-  backgroundHelp: "The colour inside the ring.",
+  backgroundHelp: "The colour inside the rim.",
 
   accentLabel: "Accent colour",
   accentHelp: "For small details, like a band or underline.",
