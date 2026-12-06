@@ -456,7 +456,7 @@ export function BadgeBuilder() {
             <p className="muted" id="products-help">{BADGE_COPY.productsHelp}</p>
           </div>
           {FLAVOUR_IDS.map((id) => (
-            <div className="badge-field" key={id}>
+            <div className="badge-field badge-product-field" key={id}>
               <label className="badge-product-label" htmlFor={`product-${id}`}>
                 <span className="flavour-swatch" style={{ background: lockedRing(id) }} aria-hidden="true" />
                 {FLAVOUR_LABELS[id]}
@@ -472,6 +472,47 @@ export function BadgeBuilder() {
               {brandInText(design.names[id]) ? <p className="alert error" role="alert">{BADGE_COPY.brandBlocked}</p> : null}
             </div>
           ))}
+          <div className="badge-ideas-slot">
+            <button type="button" className="btn btn-ghost" aria-expanded={ideasOpen} aria-controls="idea-panel" onClick={() => setIdeasOpen((open) => !open)}>
+              {BADGE_COPY.getIdeas}
+            </button>
+          </div>
+          {ideasOpen ? (
+            <div className="panel badge-ideas" id="idea-panel">
+              <h2>{BADGE_COPY.ideasHeading}</h2>
+              <p>{BADGE_COPY.ideasIntro}</p>
+              <label htmlFor="group-type">{BADGE_COPY.groupTypeLabel}</label>
+              <p className="muted" id="group-type-help">{BADGE_COPY.groupTypeHelp}</p>
+              <select id="group-type" aria-describedby="group-type-help" value={groupType} onChange={(event) => setGroupType(event.target.value as GroupTypeId)}>
+                {GROUP_TYPES.map((group) => (
+                  <option key={group.id} value={group.id}>{group.label}</option>
+                ))}
+              </select>
+              <div className="idea-names" role="radiogroup" aria-label={BADGE_COPY.productsHeading}>
+                {ideaSets.map((set, index) => (
+                  <button key={set.join("|")} type="button" role="radio" aria-checked={index === setIndex} onClick={() => setSetIndex(index)}>
+                    {set.map((name) => <span key={name}>{name}</span>)}
+                  </button>
+                ))}
+              </div>
+              <div className="idea-moods" role="radiogroup" aria-label={BADGE_COPY.backgroundLabel}>
+                {moods.map((mood, index) => (
+                  <button key={mood.name} type="button" role="radio" aria-checked={index === moodIndex} onClick={() => setMoodIndex(index)}>
+                    <span className="mood-dots" aria-hidden="true">
+                      <i style={{ background: mood.background }} />
+                      <i style={{ background: mood.accent }} />
+                      <i style={{ background: mood.text }} />
+                    </span>
+                    {mood.name}
+                  </button>
+                ))}
+              </div>
+              <div className="badge-actions">
+                <button type="button" className="btn btn-gold" onClick={useIdea}>{BADGE_COPY.useIdea}</button>
+                <button type="button" className="btn btn-ghost" onClick={shuffleIdeas}>{BADGE_COPY.shuffleIdeas}</button>
+              </div>
+            </div>
+          ) : null}
           <TextField
             id="group-name"
             label={BADGE_COPY.groupLabel}
@@ -583,48 +624,6 @@ export function BadgeBuilder() {
               <button type="button" aria-pressed={design.outline} onClick={() => update({ outline: true })}>{BADGE_COPY.outlineOn}</button>
               <button type="button" aria-pressed={!design.outline} onClick={() => update({ outline: false })}>{BADGE_COPY.outlineOff}</button>
             </div>
-          </div>
-
-          <div className="badge-field">
-            <button type="button" className="btn btn-ghost" aria-expanded={ideasOpen} aria-controls="idea-panel" onClick={() => setIdeasOpen((open) => !open)}>
-              {BADGE_COPY.getIdeas}
-            </button>
-            {ideasOpen ? (
-              <div className="panel badge-ideas" id="idea-panel">
-                <h2>{BADGE_COPY.ideasHeading}</h2>
-                <p>{BADGE_COPY.ideasIntro}</p>
-                <label htmlFor="group-type">{BADGE_COPY.groupTypeLabel}</label>
-                <p className="muted" id="group-type-help">{BADGE_COPY.groupTypeHelp}</p>
-                <select id="group-type" aria-describedby="group-type-help" value={groupType} onChange={(event) => setGroupType(event.target.value as GroupTypeId)}>
-                  {GROUP_TYPES.map((group) => (
-                    <option key={group.id} value={group.id}>{group.label}</option>
-                  ))}
-                </select>
-                <div className="idea-names" role="radiogroup" aria-label={BADGE_COPY.productsHeading}>
-                  {ideaSets.map((set, index) => (
-                    <button key={set.join("|")} type="button" role="radio" aria-checked={index === setIndex} onClick={() => setSetIndex(index)}>
-                      {set.map((name) => <span key={name}>{name}</span>)}
-                    </button>
-                  ))}
-                </div>
-                <div className="idea-moods" role="radiogroup" aria-label={BADGE_COPY.backgroundLabel}>
-                  {moods.map((mood, index) => (
-                    <button key={mood.name} type="button" role="radio" aria-checked={index === moodIndex} onClick={() => setMoodIndex(index)}>
-                      <span className="mood-dots" aria-hidden="true">
-                        <i style={{ background: mood.background }} />
-                        <i style={{ background: mood.accent }} />
-                        <i style={{ background: mood.text }} />
-                      </span>
-                      {mood.name}
-                    </button>
-                  ))}
-                </div>
-                <div className="badge-actions">
-                  <button type="button" className="btn btn-gold" onClick={useIdea}>{BADGE_COPY.useIdea}</button>
-                  <button type="button" className="btn btn-ghost" onClick={shuffleIdeas}>{BADGE_COPY.shuffleIdeas}</button>
-                </div>
-              </div>
-            ) : null}
           </div>
 
           {issueLines.length ? (
