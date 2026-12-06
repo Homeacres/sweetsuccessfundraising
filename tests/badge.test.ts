@@ -1,0 +1,306 @@
+import { deflateSync } from "node:zlib";
+import { readFileSync } from "node:fs";
+import { describe, expect, it } from "vitest";
+import { fetchPublic, PublicUrlError } from "@/lib/badge/fetch-public";
+import { dominantColors } from "@/lib/badge/image-color";
+import { BADGE_IDEAS } from "@/lib/badge/ideas";
+import { lookupWebsite } from "@/lib/badge/lookup";
+import { cssColorToHex, parseLogoPage } from "@/lib/badge/logo-html";
+import { BADGE_COPY, FLAVOUR_LABELS } from "@/lib/badge/copy";
+import {
+  BADGE_BLEED_IN,
+  BADGE_BLEED_PX,
+  BADGE_CUT_PX,
+  BADGE_DIAMETER_IN,
+  BADGE_DPI,
+  BADGE_PREVIEW_PX,
+  BADGE_SHEET_PX,
+  EMPTY_DESIGN,
+  FLAVOUR_IDS,
+  LOGO_MAX_BYTES,
+  NAME_MAX,
+  NEUTRAL_RING,
+  applyIdea,
+  badgeLayout,
+  dataUrlLooksLikePngOrJpeg,
+  issuesForLock,
+  lockedRing,
+  logoFileAllowed,
+  paintColours,
+} from "@/lib/badge/spec";
+import { PublicUrlError as UrlError, checkPublicUrl, isBlockedAddress, normalizeWebsite } from "@/lib/badge/ssrf";
+
+const RINGS = {
+  original: "#EA580C",
+  berry: "#DC2626",
+  sour: "#84CC16",
+} as const;
+
+function crc32(buf: Buffer): number {
+  let crc = ~0;
+  for (const byte of buf) {
+    crc ^= byte;
+    for (let bit = 0; bit < 8; bit += 1) crc = (crc >>> 1) ^ (0xedb88320 & -(crc & 1));
+  }
+  return ~crc >>> 0;
+}
+
+function pngChunk(type: string, data: Buffer): Buffer {
+  const length = Buffer.alloc(4);
+  length.writeUInt32BE(data.length);
+  const body = Buffer.concat([Buffer.from(type), data]);
+  const crc = Buffer.alloc(4);
+  crc.writeUInt32BE(crc32(body));
+  return Buffer.concat([length, body, crc]);
+}
+
+function encodeRgbPng(width: number, height: number, rgb: number[]): Buffer {
+  const raw = Buffer.alloc(height * (1 + width * 3));
+  for (let y = 0; y < height; y += 1) {
+    const row = y * (1 + width * 3);
+    raw[row] = 0;
+    for (let x = 0; x < width; x += 1) {
+      const source = (y * width + x) * 3;
+      const dest = row + 1 + x * 3;
+      raw[dest] = rgb[source];
+      raw[dest + 1] = rgb[source + 1];
+      raw[dest + 2] = rgb[source + 2];
+    }
+  }
+  const ihdr = Buffer.alloc(13);
+  ihdr.writeUInt32BE(width, 0);
+  ihdr.writeUInt32BE(height, 4);
+  ihdr[8] = 8;
+  ihdr[9] = 2;
+  return Buffer.concat([
+    Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]),
+    pngChunk("IHDR", ihdr),
+    pngChunk("IDAT", deflateSync(raw)),
+    pngChunk("IEND", Buffer.alloc(0)),
+  ]);
+}
+
+const publicResolve = async () => ["93.184.216.34"];
+
+describe("locked flavour ring", () => {
+  it("maps each flavour to its ring colour and ignores any other colour", () => {
+    expect(FLAVOUR_IDS).toEqual(["original", "berry", "sour"]);
+    expect(lockedRing("original")).toBe(RINGS.original);
+    expect(lockedRing("berry")).toBe(RINGS.berry);
+    expect(lockedRing("sour")).toBe(RINGS.sour);
+    expect(paintColours({ ...EMPTY_DESIGN, flavour: "original", ring: "#000000" }).ring).toBe("#EA580C");
+    expect(paintColours({ ...EMPTY_DESIGN, flavour: "berry", ring: "#FFFFFF" }).ring).toBe("#DC2626");
+    expect(paintColours({ ...EMPTY_DESIGN, flavour: "sour", ring: "#84CC16" }).ring).toBe("#84CC16");
+    expect(paintColours({ ...EMPTY_DESIGN, flavour: null, ring: "#EA580C" }).ring).toBe(NEUTRAL_RING);
+    expect(NEUTRAL_RING).not.toBe(RINGS.original);
+    expect(NEUTRAL_RING).not.toBe(RINGS.berry);
+    expect(NEUTRAL_RING).not.toBe(RINGS.sour);
+  });
+
+  it("keeps flavour, group name, logo, and outline when a suggestion is applied", () => {
+    const design = {
+      ...EMPTY_DESIGN,
+      flavour: "berry" as const,
+      groupName: "River Hawks",
+      outline: false,
+      logoDataUrl: "data:image/png;base64,iVBORw0KGgo",
+      ring: "#111111",
+    };
+    const next = applyIdea(design, "Celly Crunch", BADGE_IDEAS.hockey.moods[0]);
+    expect(next.flavour).toBe("berry");
+    expect(next.groupName).toBe("River Hawks");
+    expect(next.outline).toBe(false);
+    expect(next.logoDataUrl).toBe(design.logoDataUrl);
+    expect(next.fundraiserName).toBe("Celly Crunch");
+    expect(next.background).toBe("#F0F9FF");
+    expect(paintColours(next).ring).toBe("#DC2626");
+    expect(next).not.toHaveProperty("ring");
+  });
+});
+
+describe("badge export dimensions", () => {
+  it("builds a 600 dpi circle with die-cut bleed and a smaller preview", () => {
+    expect(BADGE_DIAMETER_IN).toBe(1.65);
+    expect(BADGE_DPI).toBe(600);
+    expect(BADGE_CUT_PX).toBe(990);
+    expect(BADGE_CUT_PX).toBe(BADGE_DIAMETER_IN * BADGE_DPI);
+    expect(BADGE_BLEED_IN).toBe(0.05);
+    expect(BADGE_BLEED_PX).toBe(30);
+    expect(BADGE_BLEED_PX).toBe(BADGE_BLEED_IN * BADGE_DPI);
+    expect(BADGE_SHEET_PX).toBe(BADGE_CUT_PX + BADGE_BLEED_PX * 2);
+    expect(BADGE_SHEET_PX).toBe(1050);
+    expect(BADGE_PREVIEW_PX).toBe(350);
+    expect(BADGE_SHEET_PX / BADGE_PREVIEW_PX).toBe(3);
+    expect(BADGE_PREVIEW_PX).toBeLessThan(BADGE_CUT_PX);
+
+    const print = badgeLayout(BADGE_SHEET_PX);
+    expect(print.cutR * 2).toBe(990);
+    expect(print.bleedR * 2).toBe(1050);
+    expect(print.safeR).toBeLessThan(print.innerR);
+    expect(print.innerR).toBeLessThan(print.cutR);
+    expect(print.cutR).toBeLessThan(print.bleedR);
+    expect(print.cutR - print.safeR).toBeGreaterThanOrEqual(36);
+
+    const preview = badgeLayout(BADGE_PREVIEW_PX);
+    expect(preview.cutR * 2).toBe(330);
+    expect(preview.bleedR * 2).toBe(350);
+
+    const builder = readFileSync("components/BadgeBuilder.tsx", "utf8");
+    const draw = readFileSync("lib/badge/draw.ts", "utf8");
+    expect(builder).toContain("BADGE_SHEET_PX");
+    expect(builder).toContain("BADGE_PREVIEW_PX");
+    expect(builder).toContain("guides: false");
+    expect(draw).toContain("paintColours");
+    expect(draw).not.toContain("design.ring");
+    expect(draw).toContain("if (guides)");
+  });
+});
+
+describe("badge copy and idea lists", () => {
+  it("uses the draft wording and keeps every suggestion short enough to edit by deleting a line", () => {
+    expect(BADGE_COPY.rights).toBe("I have the right to use this logo.");
+    expect(BADGE_COPY.lockTitle).toBe("Lock this design?");
+    expect(BADGE_COPY.signOff).toBe("The Sweet Success Family");
+    expect(FLAVOUR_LABELS.original).toBe("Original (orange ring)");
+    expect(FLAVOUR_LABELS.berry).toBe("Berry (red ring)");
+    expect(FLAVOUR_LABELS.sour).toBe("Sour (lime ring)");
+    expect(NAME_MAX).toBe(22);
+
+    const rings = new Set<string>(Object.values(RINGS));
+    for (const list of Object.values(BADGE_IDEAS)) {
+      expect(list.names.length).toBeGreaterThan(0);
+      expect(list.names.length).toBeLessThanOrEqual(8);
+      expect(new Set(list.names).size).toBe(list.names.length);
+      expect(list.moods).toHaveLength(3);
+      for (const name of list.names) {
+        expect([...name].length).toBeLessThanOrEqual(22);
+        expect(name.trim()).toBe(name);
+      }
+      for (const mood of list.moods) {
+        for (const color of [mood.background, mood.accent, mood.text]) {
+          expect(color).toMatch(/^#[0-9A-F]{6}$/);
+          expect(rings.has(color)).toBe(false);
+        }
+      }
+    }
+
+    const files = [
+      "lib/badge/copy.ts",
+      "lib/badge/ideas.ts",
+      "components/BadgeBuilder.tsx",
+      "app/o/badge/page.tsx",
+    ];
+    const banned = [/skittles/i, /jolly\s*ranch/i, /\bgumm(?:y|ies)\b/i, /starburst/i, /haribo/i, /\$\s?\d/, /\b20\d{2}\b/, /Original Fruit/, /Sour Fruit/];
+    for (const file of files) {
+      const source = readFileSync(file, "utf8");
+      for (const pattern of banned) expect(source, file).not.toMatch(pattern);
+    }
+  });
+
+  it("requires a flavour, a short fundraiser name, and logo rights before locking", () => {
+    expect(issuesForLock({ flavour: null, fundraiserName: "Camp Crunch", groupName: "", hasLogo: false, rights: false })).toContain("flavour");
+    expect(issuesForLock({ flavour: "original", fundraiserName: "   ", groupName: "", hasLogo: false, rights: false })).toContain("fundraiser_empty");
+    expect(issuesForLock({ flavour: "original", fundraiserName: "x".repeat(23), groupName: "y".repeat(23), hasLogo: false, rights: false })).toEqual(["fundraiser_long", "group_long"]);
+    expect(issuesForLock({ flavour: "sour", fundraiserName: "Knot Crunch", groupName: "Pack", hasLogo: true, rights: false })).toContain("rights");
+    expect(issuesForLock({ flavour: "sour", fundraiserName: "Knot Crunch", groupName: "Pack", hasLogo: true, rights: true })).toEqual([]);
+    expect(logoFileAllowed("image/svg+xml", "mark.svg", 1000)).toBe("type");
+    expect(logoFileAllowed("image/jpeg", "mark.jpg", LOGO_MAX_BYTES + 1)).toBe("size");
+    expect(logoFileAllowed("image/png", "mark.png", 1000)).toBe("ok");
+  });
+});
+
+describe("website logo lookup guards", () => {
+  it("blocks private and internal addresses", async () => {
+    await expect(checkPublicUrl("http://127.0.0.1/latest")).rejects.toBeInstanceOf(UrlError);
+    await expect(checkPublicUrl("http://10.1.2.3/")).rejects.toBeInstanceOf(UrlError);
+    await expect(checkPublicUrl("http://169.254.169.254/latest")).rejects.toBeInstanceOf(UrlError);
+    await expect(checkPublicUrl("http://192.168.0.4/")).rejects.toBeInstanceOf(UrlError);
+    await expect(checkPublicUrl("http://172.16.0.8/")).rejects.toBeInstanceOf(UrlError);
+    await expect(checkPublicUrl("http://[::1]/")).rejects.toBeInstanceOf(UrlError);
+    await expect(checkPublicUrl("http://2130706433/")).rejects.toBeInstanceOf(UrlError);
+    await expect(checkPublicUrl("http://127.0.0.01/")).rejects.toBeInstanceOf(UrlError);
+    await expect(checkPublicUrl("file:///etc/passwd")).rejects.toBeInstanceOf(UrlError);
+    await expect(checkPublicUrl("http://user:pass@example.com/")).rejects.toBeInstanceOf(UrlError);
+    await expect(checkPublicUrl("http://localhost/admin")).rejects.toBeInstanceOf(UrlError);
+    await expect(checkPublicUrl("http://example.com/", async () => ["8.8.8.8", "10.0.0.2"])).rejects.toBeInstanceOf(UrlError);
+    await expect(checkPublicUrl("https://example.com/", publicResolve)).resolves.toMatchObject({ address: "93.184.216.34" });
+    expect(isBlockedAddress("169.254.169.254")).toBe(true);
+    expect(isBlockedAddress("8.8.8.8")).toBe(false);
+    expect(normalizeWebsite("yourstudio.ca")).toBe("https://yourstudio.ca/");
+    expect(normalizeWebsite("javascript:alert(1)")).toBeNull();
+  });
+
+  it("does not follow a redirect onto an internal address", async () => {
+    const calls: string[] = [];
+    await expect(fetchPublic("http://example.com/start", {
+      maxBytes: 1000,
+      timeoutMs: 1000,
+      accept: "text/html",
+      deps: {
+        resolve: publicResolve,
+        request: async (url, address) => {
+          calls.push(`${address} ${url.href}`);
+          return { status: 302, headers: { location: "http://169.254.169.254/latest" }, body: Buffer.alloc(0) };
+        },
+      },
+    })).rejects.toBeInstanceOf(PublicUrlError);
+    expect(calls).toEqual(["93.184.216.34 http://example.com/start"]);
+  });
+
+  it("reads logo candidates and theme colour from a page", () => {
+    const html = `
+      <meta name="theme-color" content="#123456">
+      <meta content="https://cdn.example/og.png" property="og:image">
+      <link rel="apple-touch-icon" href="/apple.png">
+      <img src="/assets/logo.jpg" alt="Studio mark" class="header">
+      <img src="/pixel.gif" alt="logo" width="1" height="1">
+    `;
+    const parsed = parseLogoPage(html, "https://studio.example/about");
+    expect(parsed.colors).toEqual(["#123456"]);
+    expect(parsed.images.map((item) => item.url)).toEqual([
+      "https://cdn.example/og.png",
+      "https://studio.example/apple.png",
+      "https://studio.example/assets/logo.jpg",
+    ]);
+    expect(cssColorToHex("rgb(10, 20, 30)")).toBe("#0A141E");
+  });
+
+  it("returns logos and colours from a public page, and refuses a private host", async () => {
+    const png = encodeRgbPng(2, 2, [220, 20, 60, 220, 20, 60, 220, 20, 60, 220, 20, 60]);
+    expect(dominantColors(png, "image/png")).toEqual(["#DC143C"]);
+    expect(dataUrlLooksLikePngOrJpeg(`data:image/png;base64,${png.toString("base64")}`)).toBe(true);
+
+    let requests = 0;
+    const found = await lookupWebsite("https://studio.example/about", {
+      resolve: publicResolve,
+      request: async (url) => {
+        requests += 1;
+        if (url.pathname.endsWith(".png")) {
+          return { status: 200, headers: { "content-type": "image/png" }, body: png };
+        }
+        const html = `<meta name="theme-color" content="#123456"><meta property="og:image" content="https://studio.example/logo.png">`;
+        return { status: 200, headers: { "content-type": "text/html" }, body: Buffer.from(html) };
+      },
+    });
+    expect(found.ok).toBe(true);
+    if (found.ok) {
+      expect(found.code).toBe("found");
+      expect(found.logos).toHaveLength(1);
+      expect(found.logos[0].dataUrl.startsWith("data:image/png;base64,")).toBe(true);
+      expect(found.colors).toContain("#123456");
+      expect(found.colors).toContain("#DC143C");
+    }
+    expect(requests).toBeGreaterThan(0);
+
+    requests = 0;
+    const blocked = await lookupWebsite("http://127.0.0.1/secret", {
+      resolve: publicResolve,
+      request: async () => {
+        requests += 1;
+        return { status: 200, headers: {}, body: Buffer.from("no") };
+      },
+    });
+    expect(blocked).toEqual({ ok: false, code: "bad_address" });
+    expect(requests).toBe(0);
+  });
+});
