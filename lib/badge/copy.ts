@@ -30,6 +30,10 @@ export const BADGE_COPY = {
   logoLabel: "Logo",
   logoHelp: "Optional. It fills the centre. A simple, high-contrast image works best. Please use a PNG or JPG.",
 
+  logoColoursHeading: "[PLACEHOLDER — CORA] Colours from your logo",
+  logoColoursHelp: "[PLACEHOLDER — CORA] Tap a colour to use it on the badge. This does not change the flavour rim.",
+  useLogoColours: "[PLACEHOLDER — CORA] Use my logo colours",
+
   backgroundLabel: "Background colour",
   backgroundHelp: "The colour inside the rim.",
 

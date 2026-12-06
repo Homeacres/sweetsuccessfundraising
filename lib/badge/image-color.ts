@@ -1,39 +1,11 @@
 import { inflateSync } from "node:zlib";
 import { decode as decodeJpeg } from "jpeg-js";
+import { logoColoursFromSamples, type Rgba } from "@/lib/badge/logo-colours";
 
-type Sample = [number, number, number, number];
-
-function hex(r: number, g: number, b: number): string {
-  return `#${[r, g, b].map((channel) => Math.max(0, Math.min(255, channel)).toString(16).padStart(2, "0")).join("").toUpperCase()}`;
-}
+type Sample = Rgba;
 
 export function dominantFromSamples(pixels: Sample[], limit = 4): string[] {
-  const buckets = new Map<string, { n: number; r: number; g: number; b: number }>();
-  let opaque = 0;
-  for (const [r, g, b, a] of pixels) {
-    if (a < 128) continue;
-    opaque += 1;
-    if (r > 245 && g > 245 && b > 245) continue;
-    const qr = Math.min(255, Math.round(r / 24) * 24);
-    const qg = Math.min(255, Math.round(g / 24) * 24);
-    const qb = Math.min(255, Math.round(b / 24) * 24);
-    const key = `${qr},${qg},${qb}`;
-    const current = buckets.get(key) ?? { n: 0, r: 0, g: 0, b: 0 };
-    current.n += 1;
-    current.r += r;
-    current.g += g;
-    current.b += b;
-    buckets.set(key, current);
-  }
-  const ranked = [...buckets.values()].sort((left, right) => right.n - left.n);
-  const colors: string[] = [];
-  for (const bucket of ranked) {
-    if (colors.length >= limit) break;
-    if (colors.length > 0 && bucket.n < Math.max(3, opaque * 0.015)) continue;
-    const color = hex(Math.round(bucket.r / bucket.n), Math.round(bucket.g / bucket.n), Math.round(bucket.b / bucket.n));
-    if (!colors.includes(color)) colors.push(color);
-  }
-  return colors;
+  return logoColoursFromSamples(pixels, limit);
 }
 
 function paeth(left: number, up: number, upLeft: number): number {

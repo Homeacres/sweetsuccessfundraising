@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { drawBadge, type BadgeFonts } from "@/lib/badge/draw";
+import { applyLogoPalette, coloursFromLogoUrl, readableLogoCombo } from "@/lib/badge/logo-colours";
 import { BADGE_IDEAS } from "@/lib/badge/ideas";
 import { BADGE_COPY, FLAVOUR_LABELS, GROUP_TYPES, type GroupTypeId } from "@/lib/badge/copy";
 import {
@@ -56,6 +57,7 @@ export function BadgeBuilder() {
   const [lookupBusy, setLookupBusy] = useState(false);
   const [candidates, setCandidates] = useState<LogoHit[]>([]);
   const [suggested, setSuggested] = useState<string[]>([]);
+  const [logoColours, setLogoColours] = useState<string[]>([]);
   const [colourTarget, setColourTarget] = useState<ColourTarget>("background");
   const [fileNote, setFileNote] = useState("");
   const [ideasOpen, setIdeasOpen] = useState(false);
@@ -114,6 +116,20 @@ export function BadgeBuilder() {
     observer.observe(parent);
     return () => observer.disconnect();
   }, [design, locked, redraw]);
+
+  useEffect(() => {
+    let cancel = false;
+    if (!design.logoDataUrl) {
+      setLogoColours([]);
+      return;
+    }
+    void coloursFromLogoUrl(design.logoDataUrl).then((colours) => {
+      if (!cancel) setLogoColours(colours);
+    });
+    return () => {
+      cancel = true;
+    };
+  }, [design.logoDataUrl]);
 
   useEffect(() => {
     setNameOrder([...BADGE_IDEAS[groupType].names]);
@@ -206,6 +222,13 @@ export function BadgeBuilder() {
     } finally {
       setLookupBusy(false);
     }
+  }
+
+  function useLogoColours() {
+    if (!logoColours.length || locked) return;
+    const palette = readableLogoCombo(logoColours);
+    setDesign((current) => applyLogoPalette(current, palette));
+    setIssues([]);
   }
 
   function applyColour(color: string) {
@@ -454,9 +477,16 @@ export function BadgeBuilder() {
             ) : null}
           </div>
 
-          <ColourField id="background-colour" label={BADGE_COPY.backgroundLabel} help={BADGE_COPY.backgroundHelp} value={design.background} onChange={(value) => update({ background: value })} />
-          <ColourField id="accent-colour" label={BADGE_COPY.accentLabel} help={BADGE_COPY.accentHelp} value={design.accent} onChange={(value) => update({ accent: value })} />
-          <ColourField id="text-colour" label={BADGE_COPY.textLabel} help={BADGE_COPY.textHelp} value={design.text} onChange={(value) => update({ text: value })} />
+          {logoColours.length ? (
+            <div className="badge-field" id="logo-colours">
+              <p className="badge-logo-colours-label" id="logo-colours-label">{BADGE_COPY.logoColoursHeading}</p>
+              <p className="muted">{BADGE_COPY.logoColoursHelp}</p>
+              <button id="use-logo-colours" className="btn btn-navy" type="button" onClick={useLogoColours}>{BADGE_COPY.useLogoColours}</button>
+            </div>
+          ) : null}
+          <ColourField id="background-colour" swatchId="logo-colour-swatches" label={BADGE_COPY.backgroundLabel} help={BADGE_COPY.backgroundHelp} value={design.background} swatches={logoColours} onSwatch={(color) => update({ background: color })} onChange={(value) => update({ background: value })} />
+          <ColourField id="accent-colour" label={BADGE_COPY.accentLabel} help={BADGE_COPY.accentHelp} value={design.accent} swatches={logoColours} onSwatch={(color) => update({ accent: color })} onChange={(value) => update({ accent: value })} />
+          <ColourField id="text-colour" label={BADGE_COPY.textLabel} help={BADGE_COPY.textHelp} value={design.text} swatches={logoColours} onSwatch={(color) => update({ text: color })} onChange={(value) => update({ text: value })} />
 
           <div className="badge-field">
             <label id="outline-label">{BADGE_COPY.outlineLabel}</label>
@@ -550,11 +580,36 @@ function TextField({ id, label, help, value, onChange }: { id: string; label: st
   );
 }
 
-function ColourField({ id, label, help, value, onChange }: { id: string; label: string; help: string; value: string; onChange: (value: string) => void }) {
+function ColourField({
+  id,
+  label,
+  help,
+  value,
+  swatches,
+  swatchId,
+  onSwatch,
+  onChange,
+}: {
+  id: string;
+  label: string;
+  help: string;
+  value: string;
+  swatches: string[];
+  swatchId?: string;
+  onSwatch: (color: string) => void;
+  onChange: (value: string) => void;
+}) {
   return (
     <div className="badge-field">
       <label htmlFor={id}>{label}</label>
       <p className="muted" id={`${id}-help`}>{help}</p>
+      {swatches.length ? (
+        <div className="colour-swatches" id={swatchId} role="group" aria-labelledby="logo-colours-label">
+          {swatches.map((color) => (
+            <button key={`${id}-${color}`} type="button" className="logo-colour-swatch" style={{ background: color }} aria-label={`${label} ${color}`} onClick={() => onSwatch(color)} />
+          ))}
+        </div>
+      ) : null}
       <div className="badge-colour">
         <input id={id} aria-describedby={`${id}-help`} type="color" value={value.toLowerCase()} onChange={(event) => onChange(event.target.value.toUpperCase())} />
         <span>{value.toUpperCase()}</span>

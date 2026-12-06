@@ -2,6 +2,7 @@ import { deflateSync } from "node:zlib";
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { fitCurvedLabel, heroRadius, maxArcSpan, placeArcText } from "@/lib/badge/arc-text";
+import { applyLogoPalette, contrastRatio, logoColoursFromSamples, readableLogoCombo } from "@/lib/badge/logo-colours";
 import { fetchPublic, PublicUrlError } from "@/lib/badge/fetch-public";
 import { dominantColors } from "@/lib/badge/image-color";
 import { BADGE_IDEAS } from "@/lib/badge/ideas";
@@ -262,6 +263,45 @@ describe("curved badge text", () => {
     expect(badgeInitials("River Hawks", "Celly Crunch")).toBe("RH");
     expect(badgeInitials("", "Spotlight Crunch")).toBe("SC");
     expect(badgeInitials("", "")).toBe("");
+  });
+});
+
+describe("logo colour extraction", () => {
+  it("ignores transparent and near-white pixels, then picks a readable combo that leaves the rim alone", () => {
+    const pixels: [number, number, number, number][] = [];
+    for (let index = 0; index < 80; index += 1) pixels.push([45, 26, 78, 255]);
+    for (let index = 0; index < 40; index += 1) pixels.push([201, 168, 76, 255]);
+    for (let index = 0; index < 30; index += 1) pixels.push([250, 250, 250, 255]);
+    for (let index = 0; index < 24; index += 1) pixels.push([236, 228, 214, 255]);
+    for (let index = 0; index < 20; index += 1) pixels.push([201, 168, 76, 0]);
+    const colours = logoColoursFromSamples(pixels);
+    expect(colours.length).toBeGreaterThanOrEqual(2);
+    expect(colours.length).toBeLessThanOrEqual(6);
+    expect(colours).toContain("#2D1A4E");
+    expect(colours).toContain("#C9A84C");
+    expect(colours.some((color) => color.startsWith("#F"))).toBe(false);
+
+    const combo = readableLogoCombo(colours);
+    expect(Object.keys(combo).sort()).toEqual(["accent", "background", "outline", "text"]);
+    expect(combo.background).toBe("#2D1A4E");
+    expect(contrastRatio(combo.text, combo.background)).toBeGreaterThanOrEqual(3);
+    if (contrastRatio(combo.text, combo.background) < 4.5) expect(combo.outline).toBe(true);
+
+    const weak = readableLogoCombo(["#D8D0C4", "#E6DCC8"]);
+    expect(contrastRatio(weak.text, weak.background)).toBeGreaterThanOrEqual(3);
+    if (contrastRatio(weak.text, weak.background) < 4.5) expect(weak.outline).toBe(true);
+    expect([weak.background, weak.accent, weak.text]).not.toContain("#EA580C");
+    expect([weak.background, weak.accent, weak.text]).not.toContain("#DC2626");
+    expect([weak.background, weak.accent, weak.text]).not.toContain("#84CC16");
+
+    const design = { ...EMPTY_DESIGN, flavour: "berry" as const, fundraiserName: "Celly Crunch", groupName: "River Hawks" };
+    const next = applyLogoPalette(design, combo);
+    expect(next.flavour).toBe("berry");
+    expect(paintColours(next).ring).toBe("#DC2626");
+    expect(next.background).toBe(combo.background);
+    expect(next.text).toBe(combo.text);
+    expect(next.outline).toBe(combo.outline);
+    expect(next.fundraiserName).toBe("Celly Crunch");
   });
 });
 
