@@ -7,22 +7,19 @@
 export const BADGE_COPY = {
   pageTitle: "Design your group’s round badge",
   intro:
-    "Pick a flavour and we’ll add a thin rim in that colour, so the sticker can be matched to the right bag. That rim stays put. Everything inside is yours: the names, logo, and colours.",
+    "[PLACEHOLDER — CORA] Each flavour has a thin rim in its own colour, so the sticker can be matched to the right bag. Those rims stay put. You name all three. Everything inside is yours: the names, logo, and colours.",
   signOff: "The Sweet Success Family",
 
   safeHint: "Keep names and logos inside the dotted line so they aren’t cut.",
   cutHint: "The dashed line is where the sticker is cut.",
   previewAlt: "Preview of your round badge",
 
-  flavourLabel: "Flavour",
-  flavourHelp:
-    "A thin rim at the edge is set by the flavour you pick and stays put. Original is orange, Berry is red, and Sour is lime.",
+  productsHeading: "Name your products",
+  productsHelp:
+    "You’ll be offering all three flavours, so give each one its own name. This is your chance to personalize your fundraiser. Please refrain from using candy brand names.",
   flavourOriginal: "Original (orange rim)",
   flavourBerry: "Berry (red rim)",
   flavourSour: "Sour (lime rim)",
-
-  fundraiserLabel: "Name your product",
-  fundraiserHelp: "This is your chance to personalize your fundraiser. Please refrain from using candy brand names.",
 
   groupLabel: "Group name",
   groupHelp: "Curves along the bottom. Your studio, team, school, or group.",
@@ -69,6 +66,7 @@ export const BADGE_COPY = {
   startOver: "Start over",
   downloadPreview: "Download preview",
   downloadPrint: "Download print file",
+  downloadBundle: "[PLACEHOLDER — CORA] Download all files",
 
   rights: "I have the right to use this logo.",
 
@@ -82,7 +80,6 @@ export const BADGE_COPY = {
   nameTooLong: "That name is a bit long for the badge. Try shortening it.",
   logoTooBig: "That file is too big. Please upload a smaller image.",
   logoWrongType: "Please upload a PNG or JPG.",
-  needFlavour: "Please pick a flavour first. That sets the ring colour.",
   needRights: "Please confirm you have the right to use this logo.",
   needFundraiser: "Please name your product.",
   brandBlocked: "Please leave candy brand names off your badge. Try a name of your own.",

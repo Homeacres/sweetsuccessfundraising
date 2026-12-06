@@ -4,9 +4,11 @@ import { allowRequest, requestRateKey } from "@/lib/rate-limit";
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
-function textField(body: unknown, key: "fundraiserName" | "groupName"): string {
-  if (!body || typeof body !== "object" || !(key in body)) return "";
-  const value = (body as Record<string, unknown>)[key];
+const PRODUCT_FIELDS = ["original", "berry", "sour"] as const;
+
+function textField(record: Record<string, unknown> | null, key: string): string {
+  if (!record || !(key in record)) return "";
+  const value = record[key];
   return typeof value === "string" ? value : "";
 }
 
@@ -23,9 +25,16 @@ export async function POST(request: Request) {
   } catch {
     return Response.json({ ok: false, code: "brand", fields: [] }, { status: 400 });
   }
+  const record = body && typeof body === "object" ? (body as Record<string, unknown>) : null;
+  const namesRecord = record && record.names && typeof record.names === "object" ? (record.names as Record<string, unknown>) : null;
+  const names = {
+    original: textField(namesRecord, PRODUCT_FIELDS[0]),
+    berry: textField(namesRecord, PRODUCT_FIELDS[1]),
+    sour: textField(namesRecord, PRODUCT_FIELDS[2]),
+  };
   const fields = blockedBadgeFields({
-    fundraiserName: textField(body, "fundraiserName"),
-    groupName: textField(body, "groupName"),
+    names,
+    groupName: textField(record, "groupName"),
   });
   if (fields.length) return Response.json({ ok: false, code: "brand", fields }, { status: 400 });
   return Response.json({ ok: true, code: "ok", fields: [] });

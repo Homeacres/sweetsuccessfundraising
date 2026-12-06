@@ -1,4 +1,4 @@
-import { normalizeHex, relativeLuminance, type BadgeDesign } from "@/lib/badge/spec";
+import { normalizeHex, relativeLuminance, type BadgeSet } from "@/lib/badge/spec";
 
 export type Rgba = [number, number, number, number];
 
@@ -118,11 +118,10 @@ export function readableLogoCombo(colours: readonly string[]): LogoPalette {
   return { background, accent, text, outline: score < STRONG_CONTRAST };
 }
 
-/** Copies only the inside colours. The flavour, and therefore the rim, stays put. */
-export function applyLogoPalette(design: BadgeDesign, palette: LogoPalette): BadgeDesign {
+/** Copies only the inside colours. Product names, and therefore each rim, stay put. */
+export function applyLogoPalette(design: BadgeSet, palette: LogoPalette): BadgeSet {
   return {
-    flavour: design.flavour,
-    fundraiserName: design.fundraiserName,
+    names: design.names,
     groupName: design.groupName,
     background: palette.background,
     accent: palette.accent,

@@ -127,17 +127,22 @@ export function brandInText(value: string): string | null {
   return null;
 }
 
+const PRODUCT_FIELDS = ["original", "berry", "sour"] as const;
+export type ProductField = (typeof PRODUCT_FIELDS)[number];
+
 export type BadgeTextFields = {
-  fundraiserName?: string;
+  names?: Partial<Record<ProductField, string>>;
   groupName?: string;
 };
 
-export type BadgeTextField = "fundraiserName" | "groupName";
+export type BadgeTextField = ProductField | "groupName";
 
 /** Every typed badge string. Add a field here when new text can be printed. */
 export function blockedBadgeFields(fields: BadgeTextFields): BadgeTextField[] {
   const blocked: BadgeTextField[] = [];
-  if (brandInText(fields.fundraiserName ?? "")) blocked.push("fundraiserName");
+  for (const field of PRODUCT_FIELDS) {
+    if (brandInText(fields.names?.[field] ?? "")) blocked.push(field);
+  }
   if (brandInText(fields.groupName ?? "")) blocked.push("groupName");
   return blocked;
 }

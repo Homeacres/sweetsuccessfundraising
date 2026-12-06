@@ -14,8 +14,11 @@ export const BADGE_SHEET_PX = 1050;
 /** Smaller PNG of the same artwork. 350 keeps the print sheet at an exact 3× scale. */
 export const BADGE_PREVIEW_PX = 350;
 
-export const PRINT_FILENAME = "rainbow-shells-badge-print.png";
-export const PREVIEW_FILENAME = "rainbow-shells-badge-preview.png";
+export const BUNDLE_FILENAME = "rainbow-shells-badges.zip";
+
+export function badgeFileName(flavour: FlavourId, kind: "print" | "preview"): string {
+  return `rainbow-shells-${flavour}-${kind}.png`;
+}
 
 /**
  * Flavour rim on the finished sticker. 0.07 in (42 px at 600 dpi) sits in the
@@ -29,9 +32,6 @@ export const SAFE_MARGIN_PX = 30;
 
 export const NAME_MAX = 22;
 export const LOGO_MAX_BYTES = 2 * 1024 * 1024;
-
-/** Placeholder ring before a flavour is picked. Not one of the three flavour colours. */
-export const NEUTRAL_RING = "#E7E5E4";
 
 export const FLAVOUR_IDS = ["original", "berry", "sour"] as const;
 export type FlavourId = (typeof FLAVOUR_IDS)[number];
@@ -51,8 +51,22 @@ export function lockedRing(flavour: FlavourId): string {
   return FLAVOUR_RING[flavour];
 }
 
+export type ProductNames = Record<FlavourId, string>;
+
+/** One design shared by all three flavours. Each flavour has its own product name. */
+export type BadgeSet = {
+  names: ProductNames;
+  groupName: string;
+  background: string;
+  accent: string;
+  text: string;
+  outline: boolean;
+  logoDataUrl: string | null;
+};
+
+/** One sticker. The ring comes from `flavour` and the top curve from `fundraiserName`. */
 export type BadgeDesign = {
-  flavour: FlavourId | null;
+  flavour: FlavourId;
   fundraiserName: string;
   groupName: string;
   background: string;
@@ -62,9 +76,10 @@ export type BadgeDesign = {
   logoDataUrl: string | null;
 };
 
-export const EMPTY_DESIGN: BadgeDesign = {
-  flavour: null,
-  fundraiserName: "",
+export const EMPTY_NAMES: ProductNames = { original: "", berry: "", sour: "" };
+
+export const EMPTY_DESIGN: BadgeSet = {
+  names: { ...EMPTY_NAMES },
   groupName: "",
   background: "#FFFFFF",
   accent: "#2D1A4E",
@@ -72,6 +87,19 @@ export const EMPTY_DESIGN: BadgeDesign = {
   outline: true,
   logoDataUrl: null,
 };
+
+export function designForFlavour(set: BadgeSet, flavour: FlavourId): BadgeDesign {
+  return {
+    flavour,
+    fundraiserName: set.names[flavour],
+    groupName: set.groupName,
+    background: set.background,
+    accent: set.accent,
+    text: set.text,
+    outline: set.outline,
+    logoDataUrl: set.logoDataUrl,
+  };
+}
 
 export type PaintedBadge = {
   ring: string;
@@ -87,7 +115,7 @@ export type PaintedBadge = {
  */
 export function paintColours(design: BadgeDesign & { ring?: string }): PaintedBadge {
   return {
-    ring: design.flavour ? lockedRing(design.flavour) : NEUTRAL_RING,
+    ring: lockedRing(design.flavour),
     background: normalizeHex(design.background) ?? "#FFFFFF",
     accent: normalizeHex(design.accent) ?? "#2D1A4E",
     text: normalizeHex(design.text) ?? "#2D1A4E",
@@ -95,11 +123,10 @@ export function paintColours(design: BadgeDesign & { ring?: string }): PaintedBa
   };
 }
 
-/** Apply a suggested name and curved-text treatment. Flavour, group name, and logo stay as they are. */
-export function applyIdea(design: BadgeDesign, name: string, mood: ColourMood): BadgeDesign {
+/** Apply three suggested names and one shared colour treatment. Group name and logo stay as they are. */
+export function applyIdea(design: BadgeSet, names: ProductNames, mood: ColourMood): BadgeSet {
   return {
-    flavour: design.flavour,
-    fundraiserName: name,
+    names: { original: names.original, berry: names.berry, sour: names.sour },
     groupName: design.groupName,
     background: mood.background,
     accent: mood.accent,
@@ -118,32 +145,64 @@ export function badgeInitials(groupName: string, fundraiserName: string): string
   return words.slice(0, 3).map((word) => word[0] ?? "").join("").toUpperCase();
 }
 
-export type BadgeIssue = "flavour" | "fundraiser_empty" | "fundraiser_long" | "group_long" | "fundraiser_brand" | "group_brand" | "rights";
+export type BadgeIssue =
+  | "original_empty"
+  | "berry_empty"
+  | "sour_empty"
+  | "original_long"
+  | "berry_long"
+  | "sour_long"
+  | "original_brand"
+  | "berry_brand"
+  | "sour_brand"
+  | "group_long"
+  | "group_brand"
+  | "rights";
+
+const EMPTY_ISSUE: Record<FlavourId, BadgeIssue> = {
+  original: "original_empty",
+  berry: "berry_empty",
+  sour: "sour_empty",
+};
+const LONG_ISSUE: Record<FlavourId, BadgeIssue> = {
+  original: "original_long",
+  berry: "berry_long",
+  sour: "sour_long",
+};
+const BRAND_ISSUE: Record<FlavourId, BadgeIssue> = {
+  original: "original_brand",
+  berry: "berry_brand",
+  sour: "sour_brand",
+};
 
 export function issuesForLock(input: {
-  flavour: FlavourId | null;
-  fundraiserName: string;
+  names: ProductNames;
   groupName: string;
   hasLogo: boolean;
   rights: boolean;
 }): BadgeIssue[] {
   const issues: BadgeIssue[] = [];
-  if (!input.flavour) issues.push("flavour");
-  const fundraiser = input.fundraiserName.trim();
-  if (!fundraiser) issues.push("fundraiser_empty");
-  else if ([...fundraiser].length > NAME_MAX) issues.push("fundraiser_long");
+  for (const flavour of FLAVOUR_IDS) {
+    const name = input.names[flavour].trim();
+    if (!name) issues.push(EMPTY_ISSUE[flavour]);
+    else if ([...name].length > NAME_MAX) issues.push(LONG_ISSUE[flavour]);
+  }
   if ([...input.groupName.trim()].length > NAME_MAX) issues.push("group_long");
-  const blocked = blockedBadgeFields({ fundraiserName: input.fundraiserName, groupName: input.groupName });
-  if (blocked.includes("fundraiserName")) issues.push("fundraiser_brand");
-  if (blocked.includes("groupName")) issues.push("group_brand");
+  for (const field of blockedBadgeFields({ names: input.names, groupName: input.groupName })) {
+    issues.push(field === "groupName" ? "group_brand" : BRAND_ISSUE[field]);
+  }
   if (input.hasLogo && !input.rights) issues.push("rights");
   return issues;
 }
 
-export function printableDesign(design: BadgeDesign): BadgeDesign {
+export function printableDesign(design: BadgeSet): BadgeSet {
   return {
     ...design,
-    fundraiserName: design.fundraiserName.trim(),
+    names: {
+      original: design.names.original.trim(),
+      berry: design.names.berry.trim(),
+      sour: design.names.sour.trim(),
+    },
     groupName: design.groupName.trim(),
   };
 }

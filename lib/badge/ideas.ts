@@ -1,6 +1,7 @@
 /**
  * Draft idea lists (copy v1). Not official bag or product names.
  * Delete one quoted line from `names` to remove that suggestion.
+ * "Use this idea" fills Original, Berry, and Sour from the chosen line and the next two.
  * The owner may cut some names before organizers see this page.
  * Colour moods stay off the three flavour rings (#EA580C, #DC2626, #84CC16).
  */
@@ -18,6 +19,13 @@ export type IdeaList = {
   names: readonly string[];
   moods: readonly ColourMood[];
 };
+
+/** Original, Berry, then Sour, starting at `start` and wrapping the list. */
+export function ideaNamesAt(names: readonly string[], start: number): { original: string; berry: string; sour: string } {
+  const count = names.length;
+  const at = (offset: number) => (count ? names[(start + offset) % count] : "");
+  return { original: at(0), berry: at(1), sour: at(2) };
+}
 
 export const BADGE_IDEAS = {
   dance: {

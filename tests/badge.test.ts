@@ -6,7 +6,7 @@ import { CANDY_BRANDS, brandInText } from "@/lib/badge/brand-names";
 import { applyLogoPalette, contrastRatio, logoColoursFromSamples, readableLogoCombo } from "@/lib/badge/logo-colours";
 import { fetchPublic, PublicUrlError } from "@/lib/badge/fetch-public";
 import { dominantColors } from "@/lib/badge/image-color";
-import { BADGE_IDEAS } from "@/lib/badge/ideas";
+import { BADGE_IDEAS, ideaNamesAt } from "@/lib/badge/ideas";
 import { lookupWebsite } from "@/lib/badge/lookup";
 import { cssColorToHex, parseLogoPage } from "@/lib/badge/logo-html";
 import { BADGE_COPY, FLAVOUR_LABELS } from "@/lib/badge/copy";
@@ -18,23 +18,26 @@ import {
   BADGE_DPI,
   BADGE_PREVIEW_PX,
   BADGE_SHEET_PX,
+  BUNDLE_FILENAME,
   EMPTY_DESIGN,
   FLAVOUR_IDS,
   LOGO_MAX_BYTES,
   NAME_MAX,
-  NEUTRAL_RING,
   RIM_IN,
   RIM_PX,
   SAFE_MARGIN_PX,
   applyIdea,
+  badgeFileName,
   badgeInitials,
   badgeLayout,
   dataUrlLooksLikePngOrJpeg,
+  designForFlavour,
   issuesForLock,
   lockedRing,
   logoFileAllowed,
   paintColours,
 } from "@/lib/badge/spec";
+import { zipStored } from "@/lib/badge/zip";
 import { PublicUrlError as UrlError, checkPublicUrl, isBlockedAddress, normalizeWebsite } from "@/lib/badge/ssrf";
 
 const RINGS = {
@@ -95,33 +98,38 @@ describe("locked flavour ring", () => {
     expect(lockedRing("original")).toBe(RINGS.original);
     expect(lockedRing("berry")).toBe(RINGS.berry);
     expect(lockedRing("sour")).toBe(RINGS.sour);
-    expect(paintColours({ ...EMPTY_DESIGN, flavour: "original", ring: "#000000" }).ring).toBe("#EA580C");
-    expect(paintColours({ ...EMPTY_DESIGN, flavour: "berry", ring: "#FFFFFF" }).ring).toBe("#DC2626");
-    expect(paintColours({ ...EMPTY_DESIGN, flavour: "sour", ring: "#84CC16" }).ring).toBe("#84CC16");
-    expect(paintColours({ ...EMPTY_DESIGN, flavour: null, ring: "#EA580C" }).ring).toBe(NEUTRAL_RING);
-    expect(NEUTRAL_RING).not.toBe(RINGS.original);
-    expect(NEUTRAL_RING).not.toBe(RINGS.berry);
-    expect(NEUTRAL_RING).not.toBe(RINGS.sour);
+    for (const flavour of FLAVOUR_IDS) {
+      const painted = paintColours({ ...designForFlavour(EMPTY_DESIGN, flavour), ring: "#000000" });
+      expect(painted.ring).toBe(RINGS[flavour]);
+    }
   });
 
-  it("keeps flavour, group name, and logo when a curved-text idea is applied", () => {
+  it("fills all three names from an idea and keeps the shared group name and logo", () => {
     const design = {
       ...EMPTY_DESIGN,
-      flavour: "berry" as const,
       groupName: "River Hawks",
       outline: true,
       logoDataUrl: "data:image/png;base64,iVBORw0KGgo",
-      ring: "#111111",
     };
-    const next = applyIdea(design, "Celly Crunch", BADGE_IDEAS.hockey.moods[0]);
-    expect(next.flavour).toBe("berry");
+    const names = ideaNamesAt(BADGE_IDEAS.hockey.names, 0);
+    const next = applyIdea(design, names, BADGE_IDEAS.hockey.moods[0]);
+    expect(next.names).toEqual({
+      original: "Celly Crunch",
+      berry: "Hat Trick Crunch",
+      sour: "Breakaway Crunch",
+    });
     expect(next.groupName).toBe("River Hawks");
     expect(next.outline).toBe(BADGE_IDEAS.hockey.moods[0].outline);
     expect(next.logoDataUrl).toBe(design.logoDataUrl);
-    expect(next.fundraiserName).toBe("Celly Crunch");
     expect(next.background).toBe("#F0F9FF");
-    expect(paintColours(next).ring).toBe("#DC2626");
-    expect(next).not.toHaveProperty("ring");
+    expect(paintColours(designForFlavour(next, "original")).ring).toBe(RINGS.original);
+    expect(paintColours(designForFlavour(next, "berry")).ring).toBe(RINGS.berry);
+    expect(paintColours(designForFlavour(next, "sour")).ring).toBe(RINGS.sour);
+    expect(designForFlavour(next, "berry")).not.toHaveProperty("ring");
+    const wrapped = ideaNamesAt(BADGE_IDEAS.hockey.names, BADGE_IDEAS.hockey.names.length - 1);
+    expect(wrapped.original).toBe("Power Play Crunch");
+    expect(wrapped.berry).toBe("Celly Crunch");
+    expect(wrapped.sour).toBe("Hat Trick Crunch");
   });
 });
 
@@ -186,7 +194,8 @@ describe("badge copy and idea lists", () => {
     expect(FLAVOUR_LABELS.berry).toBe("Berry (red rim)");
     expect(FLAVOUR_LABELS.sour).toBe("Sour (lime rim)");
     expect(BADGE_COPY.intro).toContain("thin rim");
-    expect(BADGE_COPY.flavourHelp).toContain("thin rim");
+    expect(BADGE_COPY.productsHeading).toBe("Name your products");
+    expect(BADGE_COPY.productsHelp).toBe("You’ll be offering all three flavours, so give each one its own name. This is your chance to personalize your fundraiser. Please refrain from using candy brand names.");
     expect(BADGE_COPY.backgroundHelp).toContain("inside the rim");
     expect(NAME_MAX).toBe(22);
 
@@ -224,12 +233,28 @@ describe("badge copy and idea lists", () => {
     }
   });
 
-  it("requires a flavour, a short fundraiser name, and logo rights before locking", () => {
-    expect(issuesForLock({ flavour: null, fundraiserName: "Camp Crunch", groupName: "", hasLogo: false, rights: false })).toContain("flavour");
-    expect(issuesForLock({ flavour: "original", fundraiserName: "   ", groupName: "", hasLogo: false, rights: false })).toContain("fundraiser_empty");
-    expect(issuesForLock({ flavour: "original", fundraiserName: "x".repeat(23), groupName: "y".repeat(23), hasLogo: false, rights: false })).toEqual(["fundraiser_long", "group_long"]);
-    expect(issuesForLock({ flavour: "sour", fundraiserName: "Knot Crunch", groupName: "Pack", hasLogo: true, rights: false })).toContain("rights");
-    expect(issuesForLock({ flavour: "sour", fundraiserName: "Knot Crunch", groupName: "Pack", hasLogo: true, rights: true })).toEqual([]);
+  it("requires all three product names, and logo rights, before locking", () => {
+    const named = { original: "Camp Crunch", berry: "Berry Crunch", sour: "Sour Crunch" };
+    expect(issuesForLock({ names: { ...named, original: "   " }, groupName: "", hasLogo: false, rights: false })).toContain("original_empty");
+    expect(issuesForLock({ names: { ...named, berry: "" }, groupName: "", hasLogo: false, rights: false })).toContain("berry_empty");
+    expect(issuesForLock({ names: { ...named, sour: "" }, groupName: "", hasLogo: false, rights: false })).toContain("sour_empty");
+    expect(issuesForLock({ names: { original: "x".repeat(23), berry: "Berry Crunch", sour: "Sour Crunch" }, groupName: "y".repeat(23), hasLogo: false, rights: false })).toEqual(["original_long", "group_long"]);
+    expect(issuesForLock({ names: named, groupName: "Pack", hasLogo: true, rights: false })).toContain("rights");
+    expect(issuesForLock({ names: named, groupName: "Pack", hasLogo: true, rights: true })).toEqual([]);
+    expect(issuesForLock({ names: { ...named, berry: "Skitles" }, groupName: "Pack", hasLogo: false, rights: false })).toContain("berry_brand");
+    expect(issuesForLock({ names: { ...named, sour: "sk1ttlez" }, groupName: "Pack", hasLogo: false, rights: false })).toContain("sour_brand");
+    expect(badgeFileName("original", "print")).toBe("rainbow-shells-original-print.png");
+    expect(badgeFileName("berry", "preview")).toBe("rainbow-shells-berry-preview.png");
+    expect(badgeFileName("sour", "print")).toBe("rainbow-shells-sour-print.png");
+    expect(BUNDLE_FILENAME).toBe("rainbow-shells-badges.zip");
+    const zip = zipStored([
+      { name: badgeFileName("original", "print"), bytes: Uint8Array.from([1, 2, 3]) },
+      { name: badgeFileName("sour", "preview"), bytes: Uint8Array.from([4, 5]) },
+    ]);
+    expect(Buffer.from(zip).includes(Buffer.from("rainbow-shells-original-print.png"))).toBe(true);
+    expect(Buffer.from(zip).includes(Buffer.from("rainbow-shells-sour-preview.png"))).toBe(true);
+    expect(zip[0]).toBe(0x50);
+    expect(zip[1]).toBe(0x4b);
     expect(logoFileAllowed("image/svg+xml", "mark.svg", 1000)).toBe("type");
     expect(logoFileAllowed("image/jpeg", "mark.jpg", LOGO_MAX_BYTES + 1)).toBe("size");
     expect(logoFileAllowed("image/png", "mark.png", 1000)).toBe("ok");
@@ -295,14 +320,15 @@ describe("logo colour extraction", () => {
     expect([weak.background, weak.accent, weak.text]).not.toContain("#DC2626");
     expect([weak.background, weak.accent, weak.text]).not.toContain("#84CC16");
 
-    const design = { ...EMPTY_DESIGN, flavour: "berry" as const, fundraiserName: "Celly Crunch", groupName: "River Hawks" };
+    const design = { ...EMPTY_DESIGN, names: { original: "Camp Crunch", berry: "Celly Crunch", sour: "Sour Crunch" }, groupName: "River Hawks" };
     const next = applyLogoPalette(design, combo);
-    expect(next.flavour).toBe("berry");
-    expect(paintColours(next).ring).toBe("#DC2626");
+    expect(next.names).toEqual(design.names);
+    expect(paintColours(designForFlavour(next, "berry")).ring).toBe("#DC2626");
+    expect(paintColours(designForFlavour(next, "original")).ring).toBe("#EA580C");
+    expect(paintColours(designForFlavour(next, "sour")).ring).toBe("#84CC16");
     expect(next.background).toBe(combo.background);
     expect(next.text).toBe(combo.text);
     expect(next.outline).toBe(combo.outline);
-    expect(next.fundraiserName).toBe("Celly Crunch");
   });
 });
 
@@ -336,12 +362,17 @@ describe("candy brand guard", () => {
       for (const name of list.names) expect(brandInText(name), name).toBeNull();
     }
     expect(issuesForLock({
-      flavour: "berry",
-      fundraiserName: "sk1ttles",
+      names: { original: "Camp Crunch", berry: "sk1ttles", sour: "Sour Crunch" },
       groupName: "River Hawks",
       hasLogo: false,
       rights: false,
-    })).toContain("fundraiser_brand");
+    })).toContain("berry_brand");
+    expect(issuesForLock({
+      names: { original: "Skitles", berry: "Berry Crunch", sour: "Sour Crunch" },
+      groupName: "Smartest",
+      hasLogo: false,
+      rights: false,
+    })).toEqual(["original_brand"]);
   });
 });
 

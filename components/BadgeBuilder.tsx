@@ -3,30 +3,36 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { brandInText } from "@/lib/badge/brand-names";
 import { drawBadge, type BadgeFonts } from "@/lib/badge/draw";
+import { BADGE_IDEAS, ideaNamesAt } from "@/lib/badge/ideas";
 import { applyLogoPalette, coloursFromLogoUrl, readableLogoCombo } from "@/lib/badge/logo-colours";
-import { BADGE_IDEAS } from "@/lib/badge/ideas";
 import { BADGE_COPY, FLAVOUR_LABELS, GROUP_TYPES, type GroupTypeId } from "@/lib/badge/copy";
 import {
   BADGE_PREVIEW_PX,
   BADGE_SHEET_PX,
+  BUNDLE_FILENAME,
   EMPTY_DESIGN,
   FLAVOUR_IDS,
   NAME_MAX,
-  PREVIEW_FILENAME,
-  PRINT_FILENAME,
   applyIdea,
+  badgeFileName,
   dataUrlLooksLikePngOrJpeg,
+  designForFlavour,
   issuesForLock,
   lockedRing,
   logoFileAllowed,
   printableDesign,
   type BadgeDesign,
   type BadgeIssue,
+  type BadgeSet,
+  type FlavourId,
 } from "@/lib/badge/spec";
+import { zipStored } from "@/lib/badge/zip";
 
 type ColourTarget = "background" | "accent" | "text";
 type LogoChoice = "upload" | "website";
 type LogoHit = { source: "og" | "icon" | "img"; dataUrl: string };
+type LockedFile = { preview: string; print: string };
+type LockedFiles = { bundle: string; byFlavour: Record<FlavourId, LockedFile> };
 
 function readFonts(): BadgeFonts {
   const root = getComputedStyle(document.documentElement);
@@ -37,10 +43,9 @@ function readFonts(): BadgeFonts {
 }
 
 function issueMessage(issue: BadgeIssue): string {
-  if (issue === "flavour") return BADGE_COPY.needFlavour;
-  if (issue === "fundraiser_empty") return BADGE_COPY.needFundraiser;
-  if (issue === "fundraiser_long" || issue === "group_long") return BADGE_COPY.nameTooLong;
-  if (issue === "fundraiser_brand" || issue === "group_brand") return BADGE_COPY.brandBlocked;
+  if (issue.endsWith("_empty")) return BADGE_COPY.needFundraiser;
+  if (issue.endsWith("_long")) return BADGE_COPY.nameTooLong;
+  if (issue.endsWith("_brand")) return BADGE_COPY.brandBlocked;
   return BADGE_COPY.needRights;
 }
 
@@ -50,8 +55,18 @@ function logoAlt(source: LogoHit["source"]): string {
   return BADGE_COPY.logoAltIcon;
 }
 
+function revokeLocked(files: LockedFiles | null) {
+  if (!files) return;
+  URL.revokeObjectURL(files.bundle);
+  for (const flavour of FLAVOUR_IDS) {
+    URL.revokeObjectURL(files.byFlavour[flavour].preview);
+    URL.revokeObjectURL(files.byFlavour[flavour].print);
+  }
+}
+
 export function BadgeBuilder() {
-  const [design, setDesign] = useState<BadgeDesign>(EMPTY_DESIGN);
+  const [design, setDesign] = useState<BadgeSet>(EMPTY_DESIGN);
+  const [focus, setFocus] = useState<FlavourId>("original");
   const [rights, setRights] = useState(false);
   const [logoChoice, setLogoChoice] = useState<LogoChoice>("upload");
   const [website, setWebsite] = useState("");
@@ -71,32 +86,41 @@ export function BadgeBuilder() {
   const [locked, setLocked] = useState(false);
   const [locking, setLocking] = useState(false);
   const [lockNote, setLockNote] = useState("");
-  const [previewUrl, setPreviewUrl] = useState<string | null>(null);
-  const [printUrl, setPrintUrl] = useState<string | null>(null);
+  const [lockedFiles, setLockedFiles] = useState<LockedFiles | null>(null);
 
-  const canvasRef = useRef<HTMLCanvasElement>(null);
+  const heroRef = useRef<HTMLCanvasElement>(null);
+  const canvasRefs = useRef<Record<FlavourId, HTMLCanvasElement | null>>({ original: null, berry: null, sour: null });
+  const stageRef = useRef<HTMLDivElement>(null);
   const dialogRef = useRef<HTMLDialogElement>(null);
   const designRef = useRef(design);
   const lockedRef = useRef(locked);
+  const focusRef = useRef(focus);
   const tokenRef = useRef(0);
   designRef.current = design;
   lockedRef.current = locked;
+  focusRef.current = focus;
 
-  const redraw = useCallback(async () => {
-    const canvas = canvasRef.current;
-    if (!canvas) return;
-    const token = ++tokenRef.current;
-    const snapshot = designRef.current;
-    const showGuides = !lockedRef.current;
-    const width = canvas.clientWidth || 320;
+  const paintCanvas = useCallback(async (canvas: HTMLCanvasElement, flavour: FlavourId, token: number, fonts: BadgeFonts) => {
+    const width = canvas.clientWidth;
+    if (width < 40) return;
     const dpr = Math.min(2, window.devicePixelRatio || 1);
-    const sheet = Math.max(280, Math.round(width * dpr));
+    const sheet = Math.max(80, Math.round(width * dpr));
     const ctx = canvas.getContext("2d");
     if (!ctx) return;
     if (canvas.width !== sheet || canvas.height !== sheet) {
       canvas.width = sheet;
       canvas.height = sheet;
     }
+    await drawBadge(
+      ctx,
+      designForFlavour(designRef.current, flavour),
+      { sheetPx: sheet, guides: !lockedRef.current, fonts },
+      () => token === tokenRef.current,
+    );
+  }, []);
+
+  const redraw = useCallback(async () => {
+    const token = ++tokenRef.current;
     await document.fonts.ready;
     if (token !== tokenRef.current) return;
     const fonts = readFonts();
@@ -104,12 +128,16 @@ export function BadgeBuilder() {
     if (family) {
       try { await document.fonts.load(`800 64px "${family}"`); } catch { /* the canvas falls back to a generic face */ }
     }
-    await drawBadge(ctx, snapshot, { sheetPx: sheet, guides: showGuides, fonts }, () => token === tokenRef.current);
-  }, []);
+    const hero = heroRef.current;
+    if (hero) await paintCanvas(hero, focusRef.current, token, fonts);
+    for (const flavour of FLAVOUR_IDS) {
+      const canvas = canvasRefs.current[flavour];
+      if (canvas) await paintCanvas(canvas, flavour, token, fonts);
+    }
+  }, [paintCanvas]);
 
   useEffect(() => {
-    const canvas = canvasRef.current;
-    const parent = canvas?.parentElement;
+    const parent = stageRef.current;
     if (!parent) return;
     void redraw();
     const observer = new ResizeObserver(() => {
@@ -117,7 +145,7 @@ export function BadgeBuilder() {
     });
     observer.observe(parent);
     return () => observer.disconnect();
-  }, [design, locked, redraw]);
+  }, [design, locked, focus, redraw]);
 
   useEffect(() => {
     let cancel = false;
@@ -140,15 +168,19 @@ export function BadgeBuilder() {
   }, [groupType]);
 
   useEffect(() => {
-    return () => {
-      if (previewUrl) URL.revokeObjectURL(previewUrl);
-      if (printUrl) URL.revokeObjectURL(printUrl);
-    };
-  }, [previewUrl, printUrl]);
+    return () => revokeLocked(lockedFiles);
+  }, [lockedFiles]);
 
-  function update(patch: Partial<BadgeDesign>) {
+  function update(patch: Partial<BadgeSet>) {
     if (locked) return;
     setDesign((current) => ({ ...current, ...patch }));
+    setIssues([]);
+  }
+
+  function setProductName(flavour: FlavourId, value: string) {
+    if (locked) return;
+    setFocus(flavour);
+    setDesign((current) => ({ ...current, names: { ...current.names, [flavour]: value } }));
     setIssues([]);
   }
 
@@ -240,10 +272,10 @@ export function BadgeBuilder() {
   }
 
   function useIdea() {
-    const name = nameOrder[nameIndex];
     const mood = BADGE_IDEAS[groupType].moods[moodIndex];
-    if (!name || !mood || locked) return;
-    setDesign((current) => applyIdea(current, name, mood));
+    if (!nameOrder.length || !mood || locked) return;
+    const names = ideaNamesAt(nameOrder, nameIndex);
+    setDesign((current) => applyIdea(current, names, mood));
     setIssues([]);
   }
 
@@ -262,8 +294,7 @@ export function BadgeBuilder() {
   function collectIssues(): BadgeIssue[] {
     const printable = printableDesign(design);
     return issuesForLock({
-      flavour: printable.flavour,
-      fundraiserName: printable.fundraiserName,
+      names: printable.names,
       groupName: printable.groupName,
       hasLogo: Boolean(printable.logoDataUrl),
       rights,
@@ -271,9 +302,6 @@ export function BadgeBuilder() {
   }
 
   function onPreview() {
-    const next = collectIssues().filter((issue) => issue !== "rights");
-    setIssues(next);
-    if (next.length) return;
     document.getElementById("badge-preview")?.scrollIntoView({ behavior: "smooth", block: "center" });
   }
 
@@ -300,7 +328,7 @@ export function BadgeBuilder() {
       const reviewed = await fetch("/api/badge/names", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ fundraiserName: printable.fundraiserName, groupName: printable.groupName }),
+        body: JSON.stringify({ names: printable.names, groupName: printable.groupName }),
       });
       const verdict = (await reviewed.json()) as { ok?: boolean; code?: string };
       if (!reviewed.ok || !verdict.ok) {
@@ -311,14 +339,31 @@ export function BadgeBuilder() {
         return;
       }
       const fonts = readFonts();
-      const [printBlob, previewBlob] = await Promise.all([
-        renderPng(printable, BADGE_SHEET_PX, fonts),
-        renderPng(printable, BADGE_PREVIEW_PX, fonts),
-      ]);
-      if (previewUrl) URL.revokeObjectURL(previewUrl);
-      if (printUrl) URL.revokeObjectURL(printUrl);
-      setPreviewUrl(URL.createObjectURL(previewBlob));
-      setPrintUrl(URL.createObjectURL(printBlob));
+      const rendered = await Promise.all(FLAVOUR_IDS.map(async (flavour) => {
+        const one = designForFlavour(printable, flavour);
+        const [printBlob, previewBlob] = await Promise.all([
+          renderPng(one, BADGE_SHEET_PX, fonts),
+          renderPng(one, BADGE_PREVIEW_PX, fonts),
+        ]);
+        return { flavour, printBlob, previewBlob };
+      }));
+      const zipParts: { name: string; bytes: Uint8Array }[] = [];
+      const byFlavour = {} as Record<FlavourId, LockedFile>;
+      for (const item of rendered) {
+        const printBytes = new Uint8Array(await item.printBlob.arrayBuffer());
+        const previewBytes = new Uint8Array(await item.previewBlob.arrayBuffer());
+        zipParts.push({ name: badgeFileName(item.flavour, "print"), bytes: printBytes });
+        zipParts.push({ name: badgeFileName(item.flavour, "preview"), bytes: previewBytes });
+        byFlavour[item.flavour] = {
+          print: URL.createObjectURL(item.printBlob),
+          preview: URL.createObjectURL(item.previewBlob),
+        };
+      }
+      const zipped = zipStored(zipParts);
+      const zippedCopy = new ArrayBuffer(zipped.byteLength);
+      new Uint8Array(zippedCopy).set(zipped);
+      const bundle = URL.createObjectURL(new Blob([zippedCopy], { type: "application/zip" }));
+      setLockedFiles({ bundle, byFlavour });
       setDesign(printable);
       setLocked(true);
       dialogRef.current?.close();
@@ -330,11 +375,9 @@ export function BadgeBuilder() {
   }
 
   function startOver() {
-    if (previewUrl) URL.revokeObjectURL(previewUrl);
-    if (printUrl) URL.revokeObjectURL(printUrl);
-    setPreviewUrl(null);
-    setPrintUrl(null);
+    setLockedFiles(null);
     setDesign(EMPTY_DESIGN);
+    setFocus("original");
     setRights(false);
     setWebsite("");
     setLookupNote("");
@@ -352,12 +395,40 @@ export function BadgeBuilder() {
 
   const ideaNames = nameOrder;
   const moods = BADGE_IDEAS[groupType].moods;
+  const brandHit = FLAVOUR_IDS.some((flavour) => brandInText(design.names[flavour])) || Boolean(brandInText(design.groupName));
+  const issueLines = [...new Set(issues.map(issueMessage))];
 
   return (
     <div className="badge-layout">
       <div className="badge-preview-col">
-        <div className="badge-stage" id="badge-preview">
-          <canvas ref={canvasRef} className="badge-canvas" role="img" aria-label={BADGE_COPY.previewAlt} />
+        <div className="badge-stage" id="badge-preview" ref={stageRef}>
+          <div className="badge-hero-wrap">
+            <canvas ref={heroRef} id="badge-hero" className="badge-canvas" role="img" aria-label={`${FLAVOUR_LABELS[focus]}. ${BADGE_COPY.previewAlt}`} />
+          </div>
+          <div className="badge-trio" role="tablist" aria-label={BADGE_COPY.productsHeading}>
+            {FLAVOUR_IDS.map((id) => (
+              <button
+                key={id}
+                type="button"
+                className="badge-one"
+                role="tab"
+                id={`badge-tab-${id}`}
+                aria-selected={focus === id}
+                onClick={() => setFocus(id)}
+              >
+                <canvas
+                  ref={(node) => { canvasRefs.current[id] = node; }}
+                  className="badge-canvas"
+                  role="img"
+                  aria-label={`${FLAVOUR_LABELS[id]}. ${BADGE_COPY.previewAlt}`}
+                />
+                <span className="badge-one-caption">
+                  <span className="flavour-swatch" style={{ background: lockedRing(id) }} aria-hidden="true" />
+                  {FLAVOUR_LABELS[id]}
+                </span>
+              </button>
+            ))}
+          </div>
           {locked ? null : (
             <>
               <p className="muted" id="badge-safe-hint">{BADGE_COPY.safeHint}</p>
@@ -365,15 +436,51 @@ export function BadgeBuilder() {
             </>
           )}
         </div>
+
+        {locked && lockedFiles ? (
+          <div className="panel badge-locked" id="lock-success">
+            <p>{BADGE_COPY.locked}</p>
+            <p className="badge-signoff">{BADGE_COPY.signOff}</p>
+            <div className="badge-actions">
+              <a className="btn btn-gold" href={lockedFiles.bundle} download={BUNDLE_FILENAME}>{BADGE_COPY.downloadBundle}</a>
+            </div>
+            <div className="badge-download-list">
+              {FLAVOUR_IDS.map((id) => (
+                <div key={id} className="badge-download-row">
+                  <span className="badge-one-caption">
+                    <span className="flavour-swatch" style={{ background: lockedRing(id) }} aria-hidden="true" />
+                    {FLAVOUR_LABELS[id]}
+                  </span>
+                  <a href={lockedFiles.byFlavour[id].preview} download={badgeFileName(id, "preview")}>{BADGE_COPY.downloadPreview}</a>
+                  <a href={lockedFiles.byFlavour[id].print} download={badgeFileName(id, "print")}>{BADGE_COPY.downloadPrint}</a>
+                </div>
+              ))}
+            </div>
+          </div>
+        ) : null}
+
         <fieldset className="badge-fields badge-names" id="badge-names" disabled={locked}>
-          <TextField
-            id="fundraiser-name"
-            label={BADGE_COPY.fundraiserLabel}
-            help={BADGE_COPY.fundraiserHelp}
-            value={design.fundraiserName}
-            error={brandInText(design.fundraiserName) ? BADGE_COPY.brandBlocked : ""}
-            onChange={(value) => update({ fundraiserName: value })}
-          />
+          <div className="badge-products-intro">
+            <h2 id="products-label" className="badge-products-heading">{BADGE_COPY.productsHeading}</h2>
+            <p className="muted" id="products-help">{BADGE_COPY.productsHelp}</p>
+          </div>
+          {FLAVOUR_IDS.map((id) => (
+            <div className="badge-field" key={id}>
+              <label className="badge-product-label" htmlFor={`product-${id}`}>
+                <span className="flavour-swatch" style={{ background: lockedRing(id) }} aria-hidden="true" />
+                {FLAVOUR_LABELS[id]}
+              </label>
+              <input
+                id={`product-${id}`}
+                aria-describedby="products-help"
+                aria-invalid={Boolean(brandInText(design.names[id]))}
+                maxLength={NAME_MAX}
+                value={design.names[id]}
+                onChange={(event) => setProductName(id, event.target.value)}
+              />
+              {brandInText(design.names[id]) ? <p className="alert error" role="alert">{BADGE_COPY.brandBlocked}</p> : null}
+            </div>
+          ))}
           <TextField
             id="group-name"
             label={BADGE_COPY.groupLabel}
@@ -386,37 +493,7 @@ export function BadgeBuilder() {
       </div>
 
       <div className="badge-controls">
-        {locked && previewUrl && printUrl ? (
-          <div className="panel badge-locked" id="lock-success">
-            <p>{BADGE_COPY.locked}</p>
-            <p className="badge-signoff">{BADGE_COPY.signOff}</p>
-            <div className="badge-actions">
-              <a className="btn btn-gold" href={previewUrl} download={PREVIEW_FILENAME}>{BADGE_COPY.downloadPreview}</a>
-              <a className="btn btn-navy" href={printUrl} download={PRINT_FILENAME}>{BADGE_COPY.downloadPrint}</a>
-            </div>
-          </div>
-        ) : null}
-
         <fieldset className="badge-fields" disabled={locked}>
-          <div className="badge-field">
-            <label id="flavour-label">{BADGE_COPY.flavourLabel}</label>
-            <p className="muted" id="flavour-help">{BADGE_COPY.flavourHelp}</p>
-            <div className="flavour-picks" role="group" aria-labelledby="flavour-label" aria-describedby="flavour-help">
-              {FLAVOUR_IDS.map((id) => (
-                <button
-                  key={id}
-                  type="button"
-                  id={`flavour-${id}`}
-                  aria-pressed={design.flavour === id}
-                  onClick={() => update({ flavour: id })}
-                >
-                  <span className="flavour-swatch" style={{ background: lockedRing(id) }} aria-hidden="true" />
-                  {FLAVOUR_LABELS[id]}
-                </button>
-              ))}
-            </div>
-          </div>
-
           <div className="badge-field">
             <label>{BADGE_COPY.logoSourceLabel}</label>
             <p className="muted">{BADGE_COPY.logoSourceHelp}</p>
@@ -532,7 +609,7 @@ export function BadgeBuilder() {
                     <option key={group.id} value={group.id}>{group.label}</option>
                   ))}
                 </select>
-                <div className="idea-names" role="radiogroup" aria-label={BADGE_COPY.fundraiserLabel}>
+                <div className="idea-names" role="radiogroup" aria-label={BADGE_COPY.productsHeading}>
                   {ideaNames.map((name, index) => (
                     <button key={name} type="button" role="radio" aria-checked={index === nameIndex} onClick={() => setNameIndex(index)}>
                       {name}
@@ -559,9 +636,9 @@ export function BadgeBuilder() {
             ) : null}
           </div>
 
-          {issues.length ? (
+          {issueLines.length ? (
             <div className="alert error" role="alert">
-              {issues.map((issue) => <p key={issue}>{issueMessage(issue)}</p>)}
+              {issueLines.map((line) => <p key={line}>{line}</p>)}
             </div>
           ) : null}
           {lockNote ? <p className="alert error" role="alert">{lockNote}</p> : null}
@@ -569,7 +646,7 @@ export function BadgeBuilder() {
           {locked ? null : (
             <div className="badge-actions">
               <button type="button" className="btn btn-ghost" onClick={onPreview}>{BADGE_COPY.preview}</button>
-              <button type="button" className="btn btn-gold" onClick={openLock} disabled={Boolean(brandInText(design.fundraiserName) || brandInText(design.groupName))}>{BADGE_COPY.lock}</button>
+              <button type="button" className="btn btn-gold" onClick={openLock} disabled={brandHit}>{BADGE_COPY.lock}</button>
             </div>
           )}
         </fieldset>
