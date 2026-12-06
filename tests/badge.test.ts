@@ -1,6 +1,7 @@
 import { deflateSync } from "node:zlib";
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
+import { fitCurvedLabel, heroRadius, maxArcSpan, placeArcText } from "@/lib/badge/arc-text";
 import { fetchPublic, PublicUrlError } from "@/lib/badge/fetch-public";
 import { dominantColors } from "@/lib/badge/image-color";
 import { BADGE_IDEAS } from "@/lib/badge/ideas";
@@ -24,6 +25,7 @@ import {
   RIM_PX,
   SAFE_MARGIN_PX,
   applyIdea,
+  badgeInitials,
   badgeLayout,
   dataUrlLooksLikePngOrJpeg,
   issuesForLock,
@@ -100,19 +102,19 @@ describe("locked flavour ring", () => {
     expect(NEUTRAL_RING).not.toBe(RINGS.sour);
   });
 
-  it("keeps flavour, group name, logo, and outline when a suggestion is applied", () => {
+  it("keeps flavour, group name, and logo when a curved-text idea is applied", () => {
     const design = {
       ...EMPTY_DESIGN,
       flavour: "berry" as const,
       groupName: "River Hawks",
-      outline: false,
+      outline: true,
       logoDataUrl: "data:image/png;base64,iVBORw0KGgo",
       ring: "#111111",
     };
     const next = applyIdea(design, "Celly Crunch", BADGE_IDEAS.hockey.moods[0]);
     expect(next.flavour).toBe("berry");
     expect(next.groupName).toBe("River Hawks");
-    expect(next.outline).toBe(false);
+    expect(next.outline).toBe(BADGE_IDEAS.hockey.moods[0].outline);
     expect(next.logoDataUrl).toBe(design.logoDataUrl);
     expect(next.fundraiserName).toBe("Celly Crunch");
     expect(next.background).toBe("#F0F9FF");
@@ -166,7 +168,10 @@ describe("badge export dimensions", () => {
     expect(draw).toContain("paintColours");
     expect(draw).not.toContain("design.ring");
     expect(draw).toContain("if (guides)");
-    expect(draw).not.toContain("strokeStyle = paint.accent");
+    expect(draw).toContain("placeArcText");
+    expect(draw).not.toContain("cutR * 0.9");
+    const builderCalls = readFileSync("components/BadgeBuilder.tsx", "utf8");
+    expect(builderCalls).toContain("drawBadge");
   });
 });
 
@@ -193,7 +198,10 @@ describe("badge copy and idea lists", () => {
         expect([...name].length).toBeLessThanOrEqual(22);
         expect(name.trim()).toBe(name);
       }
+      const outlines = new Set(list.moods.map((mood) => mood.outline));
+      expect(outlines.size).toBeGreaterThan(0);
       for (const mood of list.moods) {
+        expect(typeof mood.outline).toBe("boolean");
         for (const color of [mood.background, mood.accent, mood.text]) {
           expect(color).toMatch(/^#[0-9A-F]{6}$/);
           expect(rings.has(color)).toBe(false);
@@ -223,6 +231,37 @@ describe("badge copy and idea lists", () => {
     expect(logoFileAllowed("image/svg+xml", "mark.svg", 1000)).toBe("type");
     expect(logoFileAllowed("image/jpeg", "mark.jpg", LOGO_MAX_BYTES + 1)).toBe("size");
     expect(logoFileAllowed("image/png", "mark.png", 1000)).toBe("ok");
+  });
+});
+
+describe("curved badge text", () => {
+  it("keeps a 22-character name upright on the curves and inside the safe circle", () => {
+    const safeR = badgeLayout(BADGE_SHEET_PX).safeR;
+    const longName = "First Position Crunch";
+    expect([...longName].length).toBeLessThanOrEqual(22);
+    const widthsAtOne = [...longName].map(() => 0.52);
+    const top = fitCurvedLabel(widthsAtOne, safeR, "top", true);
+    expect(top.span).toBeLessThanOrEqual(maxArcSpan("top") + 0.001);
+    expect(top.radius + top.size * 0.7).toBeLessThanOrEqual(safeR + 0.01);
+    const glyphs = placeArcText(longName, widthsAtOne.map((width) => width * top.size), top.radius, "top");
+    expect(glyphs[0].angle).toBeLessThan(-Math.PI / 2);
+    expect(glyphs[glyphs.length - 1].angle).toBeGreaterThan(-Math.PI / 2);
+    expect(Math.abs(glyphs[Math.floor(glyphs.length / 2)].rotation)).toBeLessThan(0.25);
+
+    const group = "River Hawks";
+    const bottomWidths = [...group].map(() => 0.5);
+    const bottom = fitCurvedLabel(bottomWidths, safeR, "bottom", false);
+    const bottomGlyphs = placeArcText(group, bottomWidths.map((width) => width * bottom.size), bottom.radius, "bottom");
+    expect(bottomGlyphs[0].angle).toBeGreaterThan(Math.PI / 2);
+    expect(bottomGlyphs[bottomGlyphs.length - 1].angle).toBeLessThan(Math.PI / 2);
+    for (const glyph of bottomGlyphs) {
+      const upright = Math.atan2(Math.sin(glyph.rotation), Math.cos(glyph.rotation));
+      expect(Math.abs(upright)).toBeLessThan(Math.PI / 2);
+    }
+    expect(heroRadius(safeR, top, bottom)).toBeLessThan(Math.min(top.radius, bottom.radius));
+    expect(badgeInitials("River Hawks", "Celly Crunch")).toBe("RH");
+    expect(badgeInitials("", "Spotlight Crunch")).toBe("SC");
+    expect(badgeInitials("", "")).toBe("");
   });
 });
 

@@ -10,6 +10,8 @@ export type ColourMood = {
   background: string;
   accent: string;
   text: string;
+  /** Curved-text treatment. Light letters usually want the outline on. */
+  outline: boolean;
 };
 
 export type IdeaList = {
@@ -30,9 +32,9 @@ export const BADGE_IDEAS = {
       "Encore Crunch",
     ],
     moods: [
-      { name: "Spotlight", background: "#0F172A", accent: "#F8FAFC", text: "#FFFFFF" },
-      { name: "Blush", background: "#FDF2F8", accent: "#831843", text: "#1F2937" },
-      { name: "Plum", background: "#2E1065", accent: "#F5F3FF", text: "#FFFFFF" },
+      { name: "Spotlight", background: "#0F172A", accent: "#F8FAFC", text: "#FFFFFF", outline: true },
+      { name: "Blush", background: "#FDF2F8", accent: "#831843", text: "#1F2937", outline: false },
+      { name: "Plum", background: "#2E1065", accent: "#F5F3FF", text: "#FFFFFF", outline: false },
     ],
   },
   hockey: {
@@ -47,9 +49,9 @@ export const BADGE_IDEAS = {
       "Power Play Crunch",
     ],
     moods: [
-      { name: "Ice", background: "#F0F9FF", accent: "#1E3A5F", text: "#0F172A" },
-      { name: "Midnight", background: "#0F172A", accent: "#E0F2FE", text: "#FFFFFF" },
-      { name: "Arena", background: "#1F2937", accent: "#F9FAFB", text: "#FFFFFF" },
+      { name: "Ice", background: "#F0F9FF", accent: "#1E3A5F", text: "#0F172A", outline: false },
+      { name: "Midnight", background: "#0F172A", accent: "#E0F2FE", text: "#FFFFFF", outline: true },
+      { name: "Arena", background: "#1F2937", accent: "#F9FAFB", text: "#FFFFFF", outline: false },
     ],
   },
   school: {
@@ -64,9 +66,9 @@ export const BADGE_IDEAS = {
       "Yearbook Crunch",
     ],
     moods: [
-      { name: "Chalkboard", background: "#1C1917", accent: "#F5F5F4", text: "#FAFAF9" },
-      { name: "Spirit", background: "#1E3A8A", accent: "#FEF3C7", text: "#FFFFFF" },
-      { name: "Recess", background: "#FFFBEB", accent: "#1E3A8A", text: "#1C1917" },
+      { name: "Chalkboard", background: "#1C1917", accent: "#F5F5F4", text: "#FAFAF9", outline: true },
+      { name: "Spirit", background: "#1E3A8A", accent: "#FEF3C7", text: "#FFFFFF", outline: false },
+      { name: "Recess", background: "#FFFBEB", accent: "#1E3A8A", text: "#1C1917", outline: false },
     ],
   },
   church: {
@@ -81,9 +83,9 @@ export const BADGE_IDEAS = {
       "Gathering Crunch",
     ],
     moods: [
-      { name: "Quiet", background: "#FFFBEB", accent: "#44403C", text: "#1C1917" },
-      { name: "Welcome", background: "#FAF5EF", accent: "#3F4A3C", text: "#1C1917" },
-      { name: "Candlelight", background: "#1C1917", accent: "#FEF3C7", text: "#FFFBEB" },
+      { name: "Quiet", background: "#FFFBEB", accent: "#44403C", text: "#1C1917", outline: false },
+      { name: "Welcome", background: "#FAF5EF", accent: "#3F4A3C", text: "#1C1917", outline: false },
+      { name: "Candlelight", background: "#1C1917", accent: "#FEF3C7", text: "#FFFBEB", outline: true },
     ],
   },
   scouts: {
@@ -98,9 +100,9 @@ export const BADGE_IDEAS = {
       "Knot Crunch",
     ],
     moods: [
-      { name: "Trail", background: "#14532D", accent: "#F0FDF4", text: "#FFFFFF" },
-      { name: "Campfire", background: "#FFF7ED", accent: "#431407", text: "#1C1917" },
-      { name: "Night sky", background: "#0B1220", accent: "#FEF9C3", text: "#FFFFFF" },
+      { name: "Trail", background: "#14532D", accent: "#F0FDF4", text: "#FFFFFF", outline: true },
+      { name: "Campfire", background: "#FFF7ED", accent: "#431407", text: "#1C1917", outline: false },
+      { name: "Night sky", background: "#0B1220", accent: "#FEF9C3", text: "#FFFFFF", outline: false },
     ],
   },
   other: {
@@ -115,9 +117,9 @@ export const BADGE_IDEAS = {
       "Group Crunch",
     ],
     moods: [
-      { name: "Clean", background: "#FFFFFF", accent: "#111827", text: "#111827" },
-      { name: "Bold", background: "#111827", accent: "#F8FAFC", text: "#FFFFFF" },
-      { name: "Classic", background: "#1E3A8A", accent: "#F8FAFC", text: "#FFFFFF" },
+      { name: "Clean", background: "#FFFFFF", accent: "#111827", text: "#111827", outline: false },
+      { name: "Bold", background: "#111827", accent: "#F8FAFC", text: "#FFFFFF", outline: true },
+      { name: "Classic", background: "#1E3A8A", accent: "#F8FAFC", text: "#FFFFFF", outline: false },
     ],
   },
 } as const satisfies Record<string, IdeaList>;

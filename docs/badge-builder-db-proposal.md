@@ -12,7 +12,7 @@ The organizer picks one of three flavours. That choice sets a thin rim at the ed
 | Berry | `#DC2626` |
 | Sour | `#84CC16` |
 
-Everything inside the rim is theirs: fundraiser name, group name, logo, background, accent, text colour, and text outline. They can upload a PNG or JPG, or paste a website so the server can suggest a logo and colours. They have to tick “I have the right to use this logo.” before a design with a logo can be locked.
+Everything inside the rim is theirs. The fundraiser name curves along the top and the group name curves along the bottom, both upright. The logo fills the centre. They also choose the background, accent, text colour, and text outline. They can upload a PNG or JPG, or paste a website so the server can suggest a logo and colours. They have to tick “I have the right to use this logo.” before a design with a logo can be locked.
 
 Locking builds two files and offers them as downloads:
 

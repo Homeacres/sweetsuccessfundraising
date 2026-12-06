@@ -94,8 +94,8 @@ export function paintColours(design: BadgeDesign & { ring?: string }): PaintedBa
   };
 }
 
-/** Apply a suggested name and colour mood. Flavour, group name, logo, and outline stay as they are. */
-export function applyIdea(design: BadgeDesign, name: string, mood: Pick<ColourMood, "background" | "accent" | "text">): BadgeDesign {
+/** Apply a suggested name and curved-text treatment. Flavour, group name, and logo stay as they are. */
+export function applyIdea(design: BadgeDesign, name: string, mood: ColourMood): BadgeDesign {
   return {
     flavour: design.flavour,
     fundraiserName: name,
@@ -103,9 +103,18 @@ export function applyIdea(design: BadgeDesign, name: string, mood: Pick<ColourMo
     background: mood.background,
     accent: mood.accent,
     text: mood.text,
-    outline: design.outline,
+    outline: mood.outline,
     logoDataUrl: design.logoDataUrl,
   };
+}
+
+/** Centre letters when there is no logo. Uses the group name, then the fundraiser name. */
+export function badgeInitials(groupName: string, fundraiserName: string): string {
+  const source = groupName.trim() || fundraiserName.trim();
+  if (!source) return "";
+  const words = source.split(/\s+/).filter(Boolean);
+  if (words.length === 1) return words[0].slice(0, 2).toUpperCase();
+  return words.slice(0, 3).map((word) => word[0] ?? "").join("").toUpperCase();
 }
 
 export type BadgeIssue = "flavour" | "fundraiser_empty" | "fundraiser_long" | "group_long" | "rights";

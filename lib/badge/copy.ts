@@ -22,13 +22,13 @@ export const BADGE_COPY = {
   flavourSour: "Sour (lime rim)",
 
   fundraiserLabel: "Fundraiser name",
-  fundraiserHelp: "The name in the middle of the badge. Keep it short so it’s easy to read.",
+  fundraiserHelp: "Curves along the top, just inside the rim. Keep it short so it’s easy to read.",
 
   groupLabel: "Group name",
-  groupHelp: "Your studio, team, school, or group.",
+  groupHelp: "Curves along the bottom. Your studio, team, school, or group.",
 
   logoLabel: "Logo",
-  logoHelp: "Optional. A simple, high-contrast image works best on a small badge. Please use a PNG or JPG.",
+  logoHelp: "Optional. It fills the centre. A simple, high-contrast image works best. Please use a PNG or JPG.",
 
   backgroundLabel: "Background colour",
   backgroundHelp: "The colour inside the rim.",

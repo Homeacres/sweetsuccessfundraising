@@ -1,4 +1,5 @@
-import { badgeLayout, outlineInk, paintColours, type BadgeDesign } from "@/lib/badge/spec";
+import { arcTextRadius, fitCurvedLabel, heroRadius, placeArcText, type ArcSide, type FittedArc } from "@/lib/badge/arc-text";
+import { badgeInitials, badgeLayout, outlineInk, paintColours, type BadgeDesign } from "@/lib/badge/spec";
 
 export type BadgeFonts = {
   display: string;
@@ -37,17 +38,6 @@ function drawContained(ctx: CanvasRenderingContext2D, image: LogoImage, x: numbe
   ctx.drawImage(image, x + (width - dw) / 2, y + (height - dh) / 2, dw, dh);
 }
 
-function fitSize(ctx: CanvasRenderingContext2D, label: string, weight: number, start: number, min: number, maxWidth: number, stack: string): number {
-  let size = start;
-  while (size > min) {
-    ctx.font = `${weight} ${size}px ${stack}`;
-    if (ctx.measureText(label).width <= maxWidth) return size;
-    size -= 1;
-  }
-  ctx.font = `${weight} ${min}px ${stack}`;
-  return min;
-}
-
 export async function drawBadge(
   ctx: CanvasRenderingContext2D,
   design: BadgeDesign,
@@ -81,45 +71,34 @@ export function paintBadge(ctx: CanvasRenderingContext2D, design: BadgeDesign, l
 
   const fundraiser = design.fundraiserName.trim();
   const group = design.groupName.trim();
-  const maxWidth = safeR * 1.7;
-  const nameSize = fundraiser ? fitSize(ctx, fundraiser, 800, sheetPx * 0.1, sheetPx * 0.032, maxWidth, display) : 0;
-  const groupSize = group ? fitSize(ctx, group, 700, sheetPx * 0.048, sheetPx * 0.022, maxWidth, display) : 0;
-  let logoBox = logo ? (fundraiser ? safeR * 0.42 : safeR * 0.9) : 0;
-  const gap = sheetPx * 0.02;
-  const underline = fundraiser ? Math.max(2, sheetPx * 0.008) : 0;
-  let block = logoBox + (logoBox ? gap : 0) + nameSize + (underline ? gap * 0.45 + underline : 0) + (groupSize ? gap * 0.7 + groupSize : 0);
-  const maxBlock = safeR * 1.65;
-  if (block > maxBlock && logoBox > 0) {
-    logoBox = Math.max(0, logoBox - (block - maxBlock));
-    block = maxBlock;
-  }
+  const top = fundraiser ? measureArc(ctx, fundraiser, 800, safeR, "top", paint.outline, display) : null;
+  const bottom = group ? measureArc(ctx, group, 700, safeR, "bottom", paint.outline, display) : null;
+  const hero = heroRadius(safeR, top, bottom);
 
   ctx.save();
   ctx.beginPath();
   ctx.arc(cx, cy, safeR, 0, Math.PI * 2);
   ctx.clip();
 
-  let y = cy - block / 2;
-  if (logo && logoBox > 8) {
-    drawContained(ctx, logo, cx - logoBox / 2, y, logoBox, logoBox);
-    y += logoBox + gap;
+  if (logo && hero > 8) {
+    ctx.save();
+    ctx.beginPath();
+    ctx.arc(cx, cy, hero, 0, Math.PI * 2);
+    ctx.clip();
+    drawContained(ctx, logo, cx - hero, cy - hero, hero * 2, hero * 2);
+    ctx.restore();
+    ctx.beginPath();
+    ctx.arc(cx, cy, hero, 0, Math.PI * 2);
+    ctx.strokeStyle = paint.accent;
+    ctx.lineWidth = Math.max(2, hero * 0.035);
+    ctx.stroke();
+  } else {
+    const initials = badgeInitials(group, fundraiser);
+    if (initials && hero > 8) drawMonogram(ctx, initials, cx, cy, hero, display, paint.text, paint.accent, paint.outline);
   }
-  if (fundraiser && nameSize) {
-    drawLabel(ctx, fundraiser, 800, nameSize, cx, y + nameSize / 2, display, paint.text, paint.outline);
-    y += nameSize;
-    if (underline) {
-      y += gap * 0.35;
-      ctx.font = `800 ${nameSize}px ${display}`;
-      const width = Math.min(maxWidth, ctx.measureText(fundraiser).width);
-      ctx.fillStyle = paint.accent;
-      ctx.fillRect(cx - width / 2, y, width, underline);
-      y += underline;
-    }
-  }
-  if (group && groupSize) {
-    y += gap * 0.7;
-    drawLabel(ctx, group, 700, groupSize, cx, y + groupSize / 2, display, paint.text, paint.outline);
-  }
+
+  if (top) drawArcLabel(ctx, top, cx, cy, display, 800, paint.text, paint.outline);
+  if (bottom) drawArcLabel(ctx, bottom, cx, cy, display, 700, paint.text, paint.outline);
   ctx.restore();
   ctx.restore();
 
@@ -129,6 +108,87 @@ export function paintBadge(ctx: CanvasRenderingContext2D, design: BadgeDesign, l
     strokeRing(ctx, cx, cy, safeR, [1.2, 5], "rgba(255,255,255,0.95)", Math.max(1.5, sheetPx * 0.004), 0);
     strokeRing(ctx, cx, cy, safeR, [1.2, 5], "rgba(17,24,39,0.8)", Math.max(1.25, sheetPx * 0.003), 3);
   }
+}
+
+type MeasuredArc = FittedArc & { text: string; widths: number[]; side: ArcSide };
+
+function measureArc(
+  ctx: CanvasRenderingContext2D,
+  text: string,
+  weight: number,
+  safeR: number,
+  side: ArcSide,
+  outline: boolean,
+  stack: string,
+): MeasuredArc {
+  const chars = [...text];
+  ctx.font = `${weight} 100px ${stack}`;
+  const widthsAtOne = chars.map((char) => (ctx.measureText(char).width + 10) / 100);
+  const fitted = fitCurvedLabel(widthsAtOne, safeR, side, outline);
+  return {
+    ...fitted,
+    side,
+    text,
+    widths: widthsAtOne.map((width) => width * fitted.size),
+    radius: arcTextRadius(safeR, fitted.size, outline),
+  };
+}
+
+function drawArcLabel(
+  ctx: CanvasRenderingContext2D,
+  arc: MeasuredArc,
+  cx: number,
+  cy: number,
+  stack: string,
+  weight: number,
+  fill: string,
+  outline: boolean,
+) {
+  const glyphs = placeArcText(arc.text, arc.widths, arc.radius, arc.side);
+  ctx.font = `${weight} ${arc.size}px ${stack}`;
+  ctx.textAlign = "center";
+  ctx.textBaseline = "middle";
+  ctx.lineJoin = "round";
+  ctx.miterLimit = 2;
+  const ink = outlineInk(fill);
+  for (const glyph of glyphs) {
+    ctx.save();
+    ctx.translate(cx + arc.radius * Math.cos(glyph.angle), cy + arc.radius * Math.sin(glyph.angle));
+    ctx.rotate(glyph.rotation);
+    if (outline) {
+      ctx.lineWidth = Math.max(1, arc.size * 0.12);
+      ctx.strokeStyle = ink;
+      ctx.strokeText(glyph.char, 0, 0);
+    }
+    ctx.fillStyle = fill;
+    ctx.fillText(glyph.char, 0, 0);
+    ctx.restore();
+  }
+}
+
+function drawMonogram(
+  ctx: CanvasRenderingContext2D,
+  initials: string,
+  cx: number,
+  cy: number,
+  radius: number,
+  stack: string,
+  fill: string,
+  accent: string,
+  outline: boolean,
+) {
+  ctx.beginPath();
+  ctx.arc(cx, cy, radius, 0, Math.PI * 2);
+  ctx.strokeStyle = accent;
+  ctx.lineWidth = Math.max(2, radius * 0.045);
+  ctx.stroke();
+  let size = radius * 0.72;
+  ctx.font = `800 ${size}px ${stack}`;
+  while (size > 12 && ctx.measureText(initials).width > radius * 1.35) {
+    size -= 1;
+    ctx.font = `800 ${size}px ${stack}`;
+  }
+  drawLabel(ctx, initials, 800, size, cx, cy, stack, fill, outline);
 }
 
 function drawLabel(
