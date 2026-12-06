@@ -30,9 +30,9 @@ export const BADGE_COPY = {
   logoLabel: "Logo",
   logoHelp: "Optional. It fills the centre. A simple, high-contrast image works best. Please use a PNG or JPG.",
 
-  logoColoursHeading: "[PLACEHOLDER — CORA] Colours from your logo",
-  logoColoursHelp: "[PLACEHOLDER — CORA] Tap a colour to use it on the badge. This does not change the flavour rim.",
-  useLogoColours: "[PLACEHOLDER — CORA] Use my logo colours",
+  logoColoursHeading: "Colours from your logo",
+  logoColoursHelp: "Tap a colour to use it inside your badge. The outer ring always stays your flavour’s colour.",
+  useLogoColours: "Use my logo colours",
 
   backgroundLabel: "Background colour",
   backgroundHelp: "The colour inside the rim.",
@@ -85,7 +85,7 @@ export const BADGE_COPY = {
   needFlavour: "Please pick a flavour first. That sets the ring colour.",
   needRights: "Please confirm you have the right to use this logo.",
   needFundraiser: "Please add a fundraiser name.",
-  brandBlocked: "[PLACEHOLDER — CORA] Please don't use candy brand names on your badge.",
+  brandBlocked: "Please leave candy brand names off your badge. Try a name of your own.",
   downloadFailed: "We couldn’t prepare the download. Please try again.",
   rateLimit: "Please wait a moment and try again.",
 
