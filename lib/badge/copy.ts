@@ -21,8 +21,8 @@ export const BADGE_COPY = {
   flavourBerry: "Berry (red rim)",
   flavourSour: "Sour (lime rim)",
 
-  fundraiserLabel: "Fundraiser name",
-  fundraiserHelp: "Curves along the top, just inside the rim. Keep it short so it’s easy to read.",
+  fundraiserLabel: "Name your product",
+  fundraiserHelp: "This is your chance to personalize your fundraiser. Please refrain from using candy brand names.",
 
   groupLabel: "Group name",
   groupHelp: "Curves along the bottom. Your studio, team, school, or group.",
@@ -84,7 +84,7 @@ export const BADGE_COPY = {
   logoWrongType: "Please upload a PNG or JPG.",
   needFlavour: "Please pick a flavour first. That sets the ring colour.",
   needRights: "Please confirm you have the right to use this logo.",
-  needFundraiser: "Please add a fundraiser name.",
+  needFundraiser: "Please name your product.",
   brandBlocked: "Please leave candy brand names off your badge. Try a name of your own.",
   downloadFailed: "We couldn’t prepare the download. Please try again.",
   rateLimit: "Please wait a moment and try again.",

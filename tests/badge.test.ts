@@ -312,15 +312,25 @@ describe("candy brand guard", () => {
     expect(brandInText("sk1ttles")).toBeTruthy();
     expect(brandInText("skit tles")).toBeTruthy();
     expect(brandInText("skittle's")).toBeTruthy();
+    expect(brandInText("Skitles")).toBeTruthy();
+    expect(brandInText("Skittel")).toBeTruthy();
+    expect(brandInText("SKITTLE")).toBeTruthy();
+    expect(brandInText("sk1ttlez")).toBeTruthy();
+    expect(brandInText("skittels")).toBeTruthy();
+    expect(brandInText("skittl")).toBeTruthy();
+    expect(brandInText("skkittles")).toBeTruthy();
+    expect(brandInText("s k i t t l e s")).toBeTruthy();
+    expect(brandInText("skittlez")).toBeTruthy();
     expect(brandInText("Jolly Rancher")).toBeTruthy();
     expect(brandInText("m&m")).toBeTruthy();
     expect(brandInText("M and Ms")).toBeTruthy();
     expect(brandInText("sour-patch")).toBeTruthy();
     expect(brandInText("life savers")).toBeTruthy();
     expect(brandInText("sweet tarts")).toBeTruthy();
-    expect(brandInText("marshmallow night")).toBeNull();
-    expect(brandInText("Celly Crunch")).toBeNull();
-    expect(brandInText("First Position Crunch")).toBeNull();
+    expect(brandInText("Skitles Crunch")).toBeTruthy();
+    for (const safe of ["Skate", "Kittens", "Marshmallow", "Nerdy", "Smartest", "Marshall", "Smart", "marshmallow night", "Celly Crunch", "First Position Crunch"]) {
+      expect(brandInText(safe), safe).toBeNull();
+    }
     for (const brand of CANDY_BRANDS) expect(brandInText(brand), brand).toBeTruthy();
     for (const list of Object.values(BADGE_IDEAS)) {
       for (const name of list.names) expect(brandInText(name), name).toBeNull();
