@@ -2,8 +2,11 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { AdminNav } from "@/components/AdminNav";
 import { isAdminRequest } from "@/lib/admin-auth";
+import { FulfillmentBadge } from "@/components/FulfillmentBadge";
+import { FulfillmentTracker } from "@/components/FulfillmentTracker";
 import { groupCampaigns, type CampaignDisplay } from "@/lib/campaign-stage";
 import { formatUserDate, todayInEdmonton } from "@/lib/dates";
+import { fulfillmentClock, fulfillmentStats, readFulfillmentSettings, type FulfillmentClock } from "@/lib/fulfillment-clock";
 import { formatTeamCad } from "@/lib/money";
 import { supabaseAdmin } from "@/lib/supabase/admin";
 
@@ -14,20 +17,29 @@ export default async function AdminHome() {
   const db = supabaseAdmin();
   const { data, error } = await db
     .from("campaigns")
-    .select("campaign_id, campaign_name, team_slug, sport, status, start_date, end_date, goal_cad, team_raised_cents, shipping_method")
+    .select("campaign_id, campaign_name, team_slug, sport, status, start_date, end_date, goal_cad, team_raised_cents, shipping_method, delivered_at")
     .order("created_at", { ascending: false });
+  const config = await db.from("platform_config").select("key, value").in("key", ["fulfillment_days", "fulfillment_goal_days"]);
   if (error) throw error;
-  const grouped = groupCampaigns(
-    (data ?? []).map((campaign) => ({
-      ...campaign,
+  const today = todayInEdmonton();
+  const settings = readFulfillmentSettings(config.error ? [] : config.data);
+  const rows = (data ?? []).map((campaign) => ({
+    ...campaign,
+    status: String(campaign.status),
+    start: campaign.start_date,
+    end: campaign.end_date,
+    name: campaign.campaign_name,
+    shippingMethod: campaign.shipping_method,
+    clock: fulfillmentClock({
       status: String(campaign.status),
-      start: campaign.start_date,
       end: campaign.end_date,
-      name: campaign.campaign_name,
-      shippingMethod: campaign.shipping_method,
-    })),
-    todayInEdmonton(),
-  );
+      deliveredAt: campaign.delivered_at,
+      today,
+      settings,
+    }),
+  }));
+  const grouped = groupCampaigns(rows, today);
+  const stats = fulfillmentStats(rows.map((row) => ({ status: row.status, end: row.end, deliveredAt: row.delivered_at })), today, settings);
 
   return (
     <main className="page wrap">
@@ -36,6 +48,7 @@ export default async function AdminHome() {
         <form action="/api/admin/logout" method="post"><button className="btn btn-ghost" type="submit">Sign out</button></form>
       </div>
       <AdminNav />
+      <FulfillmentTracker stats={stats} settings={settings} />
       <ul className="calendar-key">
         <li><span className="calendar-swatch coming" aria-hidden="true" /> Coming</li>
         <li><span className="calendar-swatch live" aria-hidden="true" /> Live</li>
@@ -60,7 +73,7 @@ export default async function AdminHome() {
   );
 }
 
-function CampaignTable({ rows }: { rows: Array<{ campaign_id: string; campaign_name: string; team_slug: string | null; sport: string | null; status: string; start_date: string | null; end_date: string | null; goal_cad: number | null; team_raised_cents: number | null; display: CampaignDisplay }> }) {
+function CampaignTable({ rows }: { rows: Array<{ campaign_id: string; campaign_name: string; team_slug: string | null; sport: string | null; status: string; start_date: string | null; end_date: string | null; goal_cad: number | null; team_raised_cents: number | null; display: CampaignDisplay; clock: FulfillmentClock | null }> }) {
   return (
     <div className="table-wrap panel">
       <table>
@@ -74,6 +87,7 @@ function CampaignTable({ rows }: { rows: Array<{ campaign_id: string; campaign_n
                 <Link href={`/admin/campaigns/${campaign.campaign_id}`}>{campaign.campaign_name}</Link>
                 <div className="muted">{campaign.sport}{campaign.team_slug ? ` · /t/${campaign.team_slug}` : ""}</div>
                 <span className={`stage-pill stage-${campaign.display.tone}`}>{campaign.display.label}</span>
+                <FulfillmentBadge clock={campaign.clock} />
               </td>
               <td>{campaign.status}</td>
               <td>{formatUserDate(campaign.start_date) || "—"} → {formatUserDate(campaign.end_date) || "—"}</td>

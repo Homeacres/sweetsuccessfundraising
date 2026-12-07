@@ -7,7 +7,9 @@ import { appUrl } from "@/lib/env";
 import { canAdminUndoCashReceived } from "@/lib/ledger-rules";
 import { formatUserDate, todayInEdmonton } from "@/lib/dates";
 import { formatCad, formatTeamCad } from "@/lib/money";
+import { FulfillmentBadge } from "@/components/FulfillmentBadge";
 import { campaignDisplay } from "@/lib/campaign-stage";
+import { fulfillmentClock, readFulfillmentSettings } from "@/lib/fulfillment-clock";
 import { campaignCloseDate } from "@/lib/remittance-deadline";
 import { supporterShopPath } from "@/lib/roster";
 import { supabaseAdmin } from "@/lib/supabase/admin";
@@ -43,7 +45,7 @@ export default async function CampaignAdminPage({
 
   const { data: campaign, error } = await db
     .from("campaigns")
-    .select("campaign_id, campaign_name, team_slug, sport, status, start_date, end_date, goal_cad, team_raised_cents, total_raised_cad, shipping_method")
+    .select("campaign_id, campaign_name, team_slug, sport, status, start_date, end_date, goal_cad, team_raised_cents, total_raised_cad, shipping_method, delivered_at")
     .eq("campaign_id", campaignId)
     .maybeSingle();
   if (error) throw error;
@@ -59,12 +61,22 @@ export default async function CampaignAdminPage({
     if (result.error) throw result.error;
   }
 
+  const config = await db.from("platform_config").select("key, value").in("key", ["fulfillment_days", "fulfillment_goal_days"]);
+  const today = todayInEdmonton();
+  const settings = readFulfillmentSettings(config.error ? [] : config.data);
   const display = campaignDisplay({
     status: String(campaign.status),
     start: campaign.start_date,
     end: campaign.end_date,
-    today: todayInEdmonton(),
+    today,
     shippingMethod: campaign.shipping_method,
+  });
+  const clock = fulfillmentClock({
+    status: String(campaign.status),
+    end: campaign.end_date,
+    deliveredAt: campaign.delivered_at,
+    today,
+    settings,
   });
   const grouped = new Map<string, { name: string; orders: Map<string, { buyer: string; email: string; phone: string | null; lines: PickRow[] }> }>();
   for (const row of picks) {
@@ -90,6 +102,7 @@ export default async function CampaignAdminPage({
           <h1>{campaign.campaign_name}</h1>
           <p className="muted">{campaign.sport} · {campaign.status}{campaign.team_slug ? ` · /t/${campaign.team_slug}` : ""}</p>
           <span className={`stage-pill stage-${display.tone}`}>{display.label}</span>
+          <FulfillmentBadge clock={clock} />
         </div>
         <div className="page-actions no-print">
           <PrintButton />

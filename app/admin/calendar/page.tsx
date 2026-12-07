@@ -3,6 +3,7 @@ import { AdminCalendar } from "@/components/AdminCalendar";
 import { AdminNav } from "@/components/AdminNav";
 import { isAdminRequest } from "@/lib/admin-auth";
 import { bookedEntry, buildMonthView, currentMonth, dateOnly, requestedEntry, type CalendarEntry, type OpenWindow } from "@/lib/calendar";
+import { readFulfillmentSettings } from "@/lib/fulfillment-clock";
 import { todayInEdmonton } from "@/lib/dates";
 import { supabaseAdmin } from "@/lib/supabase/admin";
 
@@ -15,14 +16,16 @@ export default async function CalendarPage({ searchParams }: { searchParams: Pro
   const today = todayInEdmonton();
   const month = /^\d{4}-\d{2}$/.test(requested || "") ? requested! : currentMonth(today);
   const db = supabaseAdmin();
-  const [campaigns, organizers, windows] = await Promise.all([
+  const [campaigns, organizers, windows, config] = await Promise.all([
     db.from("campaigns").select("campaign_id, campaign_name, sport, status, start_date, end_date, shipping_method"),
     db.from("organizers").select("organizer_id, first_name, last_name, organization_name, requested_window_id, review_status").eq("review_status", "pending"),
     db.from("launch_windows").select("window_id, label, start_date, end_date, is_open"),
+    db.from("platform_config").select("key, value").in("key", ["fulfillment_days", "fulfillment_goal_days"]),
   ]);
   if (campaigns.error) throw campaigns.error;
   if (organizers.error) throw organizers.error;
   if (windows.error) throw windows.error;
+  const settings = readFulfillmentSettings(config.error ? [] : config.data);
 
   const byWindow = new Map((windows.data ?? []).map((row) => [row.window_id, row]));
   const entries: CalendarEntry[] = [];
@@ -35,7 +38,7 @@ export default async function CalendarPage({ searchParams }: { searchParams: Pro
       start: row.start_date || "",
       end: row.end_date || "",
       shippingMethod: row.shipping_method,
-    }, today);
+    }, today, settings);
     if (entry) entries.push(entry);
   }
   for (const row of organizers.data ?? []) {

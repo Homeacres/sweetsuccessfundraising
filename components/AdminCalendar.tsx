@@ -26,7 +26,10 @@ export function AdminCalendar({ view }: { view: MonthView }) {
           <section key={week.start}>
             <h3>{week.label}</h3>
             {week.windows.map((label) => <p key={label} className="calendar-window-label">Open · {label}</p>)}
-            {week.items.length === 0 ? <p className="muted">Nothing this week.</p> : null}
+            {week.markers.map((marker) => (
+              <p key={marker.id} className={`calendar-mark ${marker.kind}`}>{marker.kind === "goal" ? "Goal" : "Deliver by"} · {marker.name}</p>
+            ))}
+            {week.items.length === 0 && week.markers.length === 0 ? <p className="muted">Nothing this week.</p> : null}
             <div className="calendar-items">
               {week.items.map((item) => (
                 <Link key={`${item.kind}-${item.id}`} className={`calendar-item calendar-item-${item.stage ?? "requested"}`} href={item.href}>
@@ -50,6 +53,9 @@ export function AdminCalendar({ view }: { view: MonthView }) {
               {week.days.map((day) => (
                 <div key={day.date} className={dayClass(day)}>
                   <span>{day.day}</span>
+                  {day.markers.map((marker) => (
+                    <span key={marker.id} className={`calendar-mark ${marker.kind}`}>{marker.kind === "goal" ? "Goal" : "By"} {marker.name}</span>
+                  ))}
                 </div>
               ))}
             </div>

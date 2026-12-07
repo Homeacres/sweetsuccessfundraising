@@ -1,5 +1,6 @@
 import { campaignDisplay, type StageTone } from "@/lib/campaign-stage";
 import { formatUserDate } from "@/lib/dates";
+import { goalDate, promiseDate, type FulfillmentSettings } from "@/lib/fulfillment-clock";
 
 const DATE_ONLY = /^(\d{4})-(\d{2})-(\d{2})$/;
 const MONTH_ONLY = /^(\d{4})-(\d{2})$/;
@@ -13,6 +14,8 @@ export type CalendarEntry = {
   detail: string;
   start: string;
   end: string;
+  goalOn: string | null;
+  promiseOn: string | null;
 };
 
 export type OpenWindow = {
@@ -22,12 +25,15 @@ export type OpenWindow = {
   end: string;
 };
 
+export type DayMarker = { id: string; name: string; kind: "goal" | "promise" };
+
 export type AgendaWeek = {
   start: string;
   end: string;
   label: string;
   windows: string[];
   items: CalendarEntry[];
+  markers: DayMarker[];
 };
 
 export type GridDay = {
@@ -36,6 +42,7 @@ export type GridDay = {
   inMonth: boolean;
   open: boolean;
   today: boolean;
+  markers: DayMarker[];
 };
 
 export type GridBar = {
@@ -107,7 +114,11 @@ export function monthBounds(month: string): { start: string; end: string; label:
   return { start, end, label };
 }
 
-export function bookedEntry(row: { id: string; name: string; sport: string; status: string; start: string; end: string; shippingMethod?: string | null }, today: string): CalendarEntry | null {
+export function bookedEntry(
+  row: { id: string; name: string; sport: string; status: string; start: string; end: string; shippingMethod?: string | null },
+  today: string,
+  settings?: FulfillmentSettings,
+): CalendarEntry | null {
   const start = dateOnly(row.start);
   const end = dateOnly(row.end);
   if (!start || !end || end < start) return null;
@@ -121,6 +132,8 @@ export function bookedEntry(row: { id: string; name: string; sport: string; stat
     detail: `${row.sport} · ${display.label}`,
     start,
     end,
+    goalOn: settings ? goalDate(end, settings) : null,
+    promiseOn: settings ? promiseDate(end, settings) : null,
   };
 }
 
@@ -139,6 +152,8 @@ export function requestedEntry(row: { id: string; organization: string; contact:
     detail: "Requested",
     start,
     end,
+    goalOn: null,
+    promiseOn: null,
   };
 }
 
@@ -158,12 +173,12 @@ export function buildMonthView(month: string, today: string, entries: CalendarEn
     next: shiftMonth(month, 1),
     bookedCount: visible.filter((entry) => entry.kind === "booked").length,
     requestedCount: visible.filter((entry) => entry.kind === "requested").length,
-    agenda: agendaWeeks(bounds.start, bounds.end, visible, open),
-    grid: gridWeeks(bounds.start, bounds.end, today, visible, open),
+    agenda: agendaWeeks(bounds.start, bounds.end, visible, open, entries),
+    grid: gridWeeks(bounds.start, bounds.end, today, visible, open, entries),
   };
 }
 
-function agendaWeeks(start: string, end: string, entries: CalendarEntry[], windows: OpenWindow[]): AgendaWeek[] {
+function agendaWeeks(start: string, end: string, entries: CalendarEntry[], windows: OpenWindow[], markerEntries: CalendarEntry[]): AgendaWeek[] {
   const weeks: AgendaWeek[] = [];
   let cursor = start;
   while (cursor <= end) {
@@ -175,13 +190,14 @@ function agendaWeeks(start: string, end: string, entries: CalendarEntry[], windo
       label: rangeLabel(cursor, clipped),
       windows: windowLabels(cursor, clipped, windows),
       items: entries.filter((entry) => overlaps(entry.start, entry.end, cursor, clipped)),
+      markers: markersBetween(cursor, clipped, markerEntries),
     });
     cursor = addDays(clipped, 1);
   }
   return weeks;
 }
 
-function gridWeeks(monthStart: string, monthEnd: string, today: string, entries: CalendarEntry[], windows: OpenWindow[]): GridWeek[] {
+function gridWeeks(monthStart: string, monthEnd: string, today: string, entries: CalendarEntry[], windows: OpenWindow[], markerEntries: CalendarEntry[]): GridWeek[] {
   const gridStart = addDays(monthStart, -weekdayMondayIndex(monthStart));
   const gridEnd = addDays(monthEnd, 6 - weekdayMondayIndex(monthEnd));
   const weeks: GridWeek[] = [];
@@ -194,6 +210,7 @@ function gridWeeks(monthStart: string, monthEnd: string, today: string, entries:
         inMonth: date >= monthStart && date <= monthEnd,
         open: windows.some((window) => date >= window.start && date <= window.end),
         today: date === today,
+        markers: markersOn(date, markerEntries),
       };
     });
     const weekEnd = days[6].date;
@@ -223,6 +240,24 @@ function barForWeek(entry: CalendarEntry, weekStart: string, weekEnd: string): G
     startCol,
     span,
   };
+}
+
+function markersOn(date: string, entries: CalendarEntry[]): DayMarker[] {
+  const markers: DayMarker[] = [];
+  for (const entry of entries) {
+    if (entry.goalOn === date) markers.push({ id: `${entry.id}-goal`, name: entry.title, kind: "goal" });
+    if (entry.promiseOn === date) markers.push({ id: `${entry.id}-promise`, name: entry.title, kind: "promise" });
+  }
+  return markers;
+}
+
+function markersBetween(start: string, end: string, entries: CalendarEntry[]): DayMarker[] {
+  const markers: DayMarker[] = [];
+  for (const entry of entries) {
+    if (entry.goalOn && entry.goalOn >= start && entry.goalOn <= end) markers.push({ id: `${entry.id}-goal`, name: entry.title, kind: "goal" });
+    if (entry.promiseOn && entry.promiseOn >= start && entry.promiseOn <= end) markers.push({ id: `${entry.id}-promise`, name: entry.title, kind: "promise" });
+  }
+  return markers;
 }
 
 function windowLabels(start: string, end: string, windows: OpenWindow[]): string[] {
