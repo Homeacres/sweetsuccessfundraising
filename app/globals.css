@@ -356,6 +356,15 @@ th, td { text-align: left; padding: 8px 6px; border-bottom: 1px solid var(--line
   color: var(--gold-dark);
   margin: 20px 0 0;
 }
+.shelf-note {
+  margin: 14px 0 2px;
+  padding: 12px 14px;
+  background: rgba(255, 255, 255, 0.78);
+  border-radius: 12px;
+  font-size: 15px;
+  line-height: 1.45;
+  color: var(--navy);
+}
 .estimate-optional { margin-top: 8px; }
 .estimate-optional h3 { font-size: 22px; margin: 12px 0 4px; }
 .text-button { background: none; border: 0; padding: 0; color: var(--navy); font-weight: 700; text-decoration: underline; cursor: pointer; }

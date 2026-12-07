@@ -6,6 +6,9 @@ export const OFFER_LINE =
 
 export const TEAM_KEEP_ABOUT = OFFER_LINE;
 
+export const SHELF_STABLE_NOTE =
+  "Our freeze-dried treats are shelf stable, so nothing needs to be kept cold. There's no rush to hand out orders, so deliver them at practices and meetups that are already on the schedule.";
+
 export type ProspectFields = {
   firstName: string;
   teamName: string;
