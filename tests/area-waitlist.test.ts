@@ -201,6 +201,8 @@ describe("out-of-area intake", () => {
     expect(form.match(/role="alert"/g)).toHaveLength(1);
     expect(form).toContain("aria-describedby=\"postal-hint\"");
     expect(form).toContain("postalFieldHint()");
+    expect(form).not.toContain("T0M 1X0");
+    expect(form).not.toContain("placeholder=");
     expect(form).toContain("waitlistHeadline(awayCode)");
     expect(form).not.toContain("dangerouslySetInnerHTML");
     expect(form).not.toContain("Notify me");

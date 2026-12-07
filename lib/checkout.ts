@@ -12,7 +12,7 @@ import { getStripe } from "@/lib/stripe";
 import { supabaseAdmin } from "@/lib/supabase/admin";
 import { normalizeCartLines, type IncomingLine } from "@/lib/cart";
 import { CartPricingError } from "@/lib/pricing";
-import { sportThemedName, stripeCheckoutProduct } from "@/lib/public-names";
+import { sportThemedName, stripeFlavourLines } from "@/lib/public-names";
 import { cleanText, isEmail } from "@/lib/text";
 
 export type CheckoutResult = { ok: true; url: string } | { ok: false; error: string; status: number };
@@ -494,19 +494,22 @@ async function finishOrder(input: {
               },
             }]
           : []),
-        ...(singleRows.length
-          ? [{
-              quantity: 1,
-              price_data: {
-                currency: "cad",
-                unit_amount: singleRows.reduce((sum, row) => sum + row.gross_cents, 0),
-                product_data: stripeCheckoutProduct({
-                  campaignName: campaign.campaign_name,
-                  totalBags: singleRows.reduce((sum, row) => sum + row.qty, 0),
-                }),
-              },
-            }]
-          : []),
+        ...stripeFlavourLines({
+          campaignName: campaign.campaign_name,
+          rows: singleRows.map((row) => ({
+            productId: row.product_id,
+            qty: row.qty,
+            cents: row.gross_cents,
+            name: nameByProduct.get(row.product_id) ?? null,
+          })),
+        }).map((line) => ({
+          quantity: line.quantity,
+          price_data: {
+            currency: "cad",
+            unit_amount: line.unitAmount,
+            product_data: { name: line.name, description: line.description },
+          },
+        })),
       ],
       success_url: `${origin}${input.successPath}`,
       cancel_url: `${origin}${input.cancelPath}`,

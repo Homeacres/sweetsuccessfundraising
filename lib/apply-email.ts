@@ -37,11 +37,11 @@ export function planApplicantNotices(input: {
   sport: string;
   city: string;
   postal: string;
-  participants: number;
-  goalDollars: number;
+  participants: number | null;
+  goalDollars: number | null;
   howHeard: string;
   consent: boolean;
-  summary: BagEstimate;
+  summary: BagEstimate | null;
   env: ApplyEmailEnv;
   startUrl?: string;
   unsubscribeUrl?: string;

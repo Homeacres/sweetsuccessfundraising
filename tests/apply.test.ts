@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { applyThanksHeading } from "@/lib/apply-heading";
 import { deliverApplyNotices, planApplicantNotices, applyEmailsWillSend, applyAdminRecipient } from "@/lib/apply-email";
-import { applySportOptions, parseParticipantCount, resolveOrganizerSport, SPORT_LIST_ERROR, sportListUnavailable, type SportCatalogRow } from "@/lib/apply-sport";
+import { applySportOptions, parseParticipantCount, resolveApplyEstimate, resolveOrganizerSport, SPORT_LIST_ERROR, sportListUnavailable, type SportCatalogRow } from "@/lib/apply-sport";
 import { bagEstimate, bagEstimateFromStoredCents, bagsEach, totalBagsForGoalCents, totalBagsForGoalDollars } from "@/lib/estimate";
 import { applicationApplicantEmail } from "@/lib/email/copy";
 import { dollarsToCents, formatTeamCad } from "@/lib/money";
@@ -116,6 +116,11 @@ describe("participants", () => {
     expect(parseParticipantCount(201).ok).toBe(false);
     expect(parseParticipantCount(1.5).ok).toBe(false);
     expect(parseParticipantCount(null).ok).toBe(false);
+    expect(resolveApplyEstimate(null, null)).toEqual({ ok: true, count: null, goalDollars: null });
+    expect(resolveApplyEstimate(null, 2000).ok).toBe(false);
+    expect(resolveApplyEstimate(18, 2000)).toEqual({ ok: true, count: 18, goalDollars: 2000 });
+    const participantsField = source.slice(source.indexOf('id="participants"'), source.indexOf('id="goal"'));
+    expect(participantsField).not.toContain("required");
   });
 });
 
@@ -132,6 +137,8 @@ describe("organizer share copy", () => {
     expect(readFileSync("components/Header.tsx", "utf8")).toContain("Get started");
     expect(readFileSync("components/Header.tsx", "utf8")).not.toContain(">Apply<");
     expect(page).toContain("TEAM_KEEP_ABOUT");
+    expect(page).toContain('href="#apply"');
+    expect(page).toContain("Start my fundraiser");
     expect(page).not.toContain("round dollar");
     expect(form).toContain("TEAM_KEEP_ABOUT");
     expect(form).not.toContain("round dollar");

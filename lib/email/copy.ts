@@ -55,11 +55,11 @@ export function applicationAdminEmail(input: {
   sport: string;
   city: string;
   postal: string;
-  participants: number;
-  goalDollars: number;
+  participants: number | null;
+  goalDollars: number | null;
   howHeard: string;
   consent: boolean;
-  summary: BagEstimate;
+  summary: BagEstimate | null;
 }): ApplyEmail {
   const rows: [string, string][] = [
     ["Name", `${input.firstName} ${input.lastName}`],
@@ -69,11 +69,11 @@ export function applicationAdminEmail(input: {
     ["Sport", input.sport],
     ["City", input.city || "—"],
     ["Postal code", input.postal],
-    ["Participants", String(input.participants)],
-    ["Goal", formatTeamCad(Math.round(input.goalDollars) * 100)],
+    ["Participants", input.participants == null ? "—" : String(input.participants)],
+    ["Goal", input.goalDollars == null ? "—" : formatTeamCad(Math.round(input.goalDollars) * 100)],
     ["Heard about us", input.howHeard || "—"],
     ["CASL consent", input.consent ? "Yes" : "No"],
-    ["Estimate", estimatePlain(input.summary)],
+    ["Estimate", input.summary ? estimatePlain(input.summary) : "—"],
   ];
   const text = rows.map(([label, value]) => `${label}: ${value}`).join("\n");
   const htmlRows = rows
@@ -94,12 +94,19 @@ function estimatePlain(summary: BagEstimate): string {
 export function applicationApplicantEmail(input: {
   firstName: string;
   team: string;
-  summary: BagEstimate;
+  summary: BagEstimate | null;
   startUrl?: string;
   unsubscribeUrl?: string;
   replyTo?: string | null;
   sport?: string;
 }): ApplyEmail {
+  if (!input.summary) {
+    const start = input.startUrl || "https://example.com/o/start";
+    const text = `Hi ${input.firstName},\n\nThanks for reaching out about a fundraiser for ${input.team}.\n\nStart my fundraiser: ${start}\n\nThe Sweet Success Family`;
+    const html = `<p>Hi ${escapeHtml(input.firstName)},</p><p>Thanks for reaching out about a fundraiser for ${escapeHtml(input.team)}.</p><p><a href="${escapeHtml(start)}">Start my fundraiser</a></p><p>The Sweet Success Family</p>`;
+    const wrapped = shell("Your fundraiser", html, text);
+    return { subject: `Your ${input.team} fundraiser`, ...wrapped, headers: input.replyTo ? { "Reply-To": input.replyTo } : undefined };
+  }
   const mail = prospectQuoteEmail(
     prospectFields({
       firstName: input.firstName,

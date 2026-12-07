@@ -56,6 +56,19 @@ export function resolveOrganizerSport(
   return { ok: true, sport };
 }
 
+export function resolveApplyEstimate(
+  participants: number | null,
+  goalDollars: number | null,
+): { ok: true; count: number | null; goalDollars: number | null } | { ok: false; error: string } {
+  if (participants == null && goalDollars == null) return { ok: true, count: null, goalDollars: null };
+  const parsed = parseParticipantCount(participants);
+  if (!parsed.ok) return parsed;
+  if (goalDollars == null || goalDollars < 100 || goalDollars > 1_000_000) {
+    return { ok: false, error: "Enter a goal of at least $100." };
+  }
+  return { ok: true, count: parsed.count, goalDollars };
+}
+
 export function parseParticipantCount(value: number | null): { ok: true; count: number } | { ok: false; error: string } {
   if (value == null || !Number.isInteger(value) || value < 1 || value > 200) {
     return { ok: false, error: "Enter a whole number of participants from 1 to 200." };

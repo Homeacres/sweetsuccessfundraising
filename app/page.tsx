@@ -1,6 +1,6 @@
 import { ApplyForm } from "@/components/ApplyForm";
 import { ProductPhotoView } from "@/components/ProductPhoto";
-import { bearsPhoto, fruitChewsPhoto, spheresPhoto } from "@/components/product-photos";
+import { berryPhoto, originalPhoto, sourPhoto } from "@/components/product-photos";
 import { sportListUnavailable, type SportChoice } from "@/lib/apply-sport";
 import { listSports } from "@/lib/catalog";
 import { supabaseConfigured } from "@/lib/env";
@@ -43,6 +43,7 @@ export default async function HomePage() {
               <div><strong>$0</strong><span>upfront to your group</span></div>
             </div>
             <p>{TEAM_KEEP_ABOUT}</p>
+            <p><a className="btn btn-gold" href="#apply">Start my fundraiser</a></p>
           </div>
           <div>
             {!configured && <p className="lede">The application form needs the server environment before it can save.</p>}
@@ -80,26 +81,26 @@ export default async function HomePage() {
       <section className="section" id="products">
         <div className="wrap">
           <p className="kicker">What we sell</p>
-          <h2>Freeze-dried candy your fans will actually want</h2>
-          <p className="sub">Three candies, named for your activity on your group's page. Sold by the bag.</p>
+          <h2>Rainbow candy shells</h2>
+          <p className="sub">Three flavours, sold by the bag. Original, Berry, and Sour.</p>
           <div className="grid-3" style={{ marginTop: 28 }}>
             <article className="panel">
-              <ProductPhotoView photo={fruitChewsPhoto} />
-              <p className="kicker">Hockey</p>
-              <h3>Celly Crunches</h3>
-              <p>Freeze-dried fruit chews with a light, loud crunch. Named for the celebration.</p>
+              <ProductPhotoView photo={originalPhoto} />
+              <p className="kicker">Orange rim</p>
+              <h3>Original</h3>
+              <p>The classic rainbow candy shell. The stand-in picture stays until the real bag photo is ready.</p>
             </article>
             <article className="panel">
-              <ProductPhotoView photo={bearsPhoto} />
-              <p className="kicker">Dance and gymnastics</p>
-              <h3>Backflip Bears</h3>
-              <p>Freeze-dried bears with a snap. A favourite at recitals and meets.</p>
+              <ProductPhotoView photo={berryPhoto} />
+              <p className="kicker">Red rim</p>
+              <h3>Berry</h3>
+              <p>The berry rainbow candy shell. The stand-in picture stays until the real bag photo is ready.</p>
             </article>
             <article className="panel">
-              <ProductPhotoView photo={spheresPhoto} />
-              <p className="kicker">Baseball</p>
-              <h3>Moon Balls</h3>
-              <p>Freeze-dried hard candy puffed into airy spheres. Intense flavour, one bite.</p>
+              <ProductPhotoView photo={sourPhoto} />
+              <p className="kicker">Lime rim</p>
+              <h3>Sour</h3>
+              <p>The sour rainbow candy shell. The stand-in picture stays until the real bag photo is ready.</p>
             </article>
           </div>
         </div>

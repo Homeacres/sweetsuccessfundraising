@@ -23,6 +23,21 @@ const HEARD = [
 type Done = "saved" | "already" | "away";
 
 const STORAGE_KEY = "ssf-calculator-v1";
+const LAST_ESTIMATE_KEY = "ssf-last-estimate";
+
+type LastEstimate = { participants: string; goal: string };
+
+function readLastEstimate(): LastEstimate | null {
+  try {
+    const raw = localStorage.getItem(LAST_ESTIMATE_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as LastEstimate;
+    if (!parsed?.participants || !parsed?.goal) return null;
+    return { participants: parsed.participants, goal: parsed.goal };
+  } catch {
+    return null;
+  }
+}
 
 type Draft = {
   firstName: string;
@@ -121,6 +136,10 @@ export function ApplyForm({ sports, sportsError }: { sports: SportChoice[]; spor
   const [thanksEmail, setThanksEmail] = useState("");
   const [startUrl, setStartUrl] = useState<string | null>(null);
   const [draft, setDraft] = useState<Draft | null>(null);
+  const [participants, setParticipants] = useState("");
+  const [goal, setGoal] = useState("");
+  const [estimateOpen, setEstimateOpen] = useState(false);
+  const [usingLast, setUsingLast] = useState(false);
   const [formEpoch, setFormEpoch] = useState(0);
   const [awayCode, setAwayCode] = useState<string | null>(null);
 
@@ -131,6 +150,15 @@ export function ApplyForm({ sports, sportsError }: { sports: SportChoice[]; spor
       setSport(saved.draft.sport);
       setSportOther(saved.draft.sportOther);
       setConsent(saved.draft.consent);
+      setParticipants(saved.draft.participants || "");
+      setGoal(saved.draft.goal || "");
+    }
+    const last = readLastEstimate();
+    if (last && !saved?.draft.participants && !saved?.draft.goal) {
+      setParticipants(last.participants);
+      setGoal(last.goal);
+      setUsingLast(true);
+      setEstimateOpen(true);
     }
     if (window.location.hash === "#quote" && saved) {
       setThanksName(saved.firstName);
@@ -264,6 +292,11 @@ export function ApplyForm({ sports, sportsError }: { sports: SportChoice[]; spor
         };
         setDraft(savedQuote.draft);
         sessionStorage.setItem(STORAGE_KEY, JSON.stringify(savedQuote));
+        const savedParticipants = String(form.get("participants") || "");
+        const savedGoal = String(form.get("goal") || "");
+        if (savedParticipants && savedGoal) {
+          localStorage.setItem(LAST_ESTIMATE_KEY, JSON.stringify({ participants: savedParticipants, goal: savedGoal }));
+        }
         if (window.location.hash !== "#quote") {
           window.history.replaceState({ ssf: "form" }, "", "/#apply");
           window.history.pushState({ ssf: "quote" }, "", "/#quote");
@@ -360,19 +393,40 @@ export function ApplyForm({ sports, sportsError }: { sports: SportChoice[]; spor
         </div>
         <div>
           <RequiredLabel htmlFor="postal">Postal code</RequiredLabel>
-          <input id="postal" name="postal" autoComplete="postal-code" placeholder="T0M 1X0" required aria-required="true" aria-describedby="postal-hint" defaultValue={draft?.postal || ""} />
+          <input id="postal" name="postal" autoComplete="postal-code" required aria-required="true" aria-describedby="postal-hint" defaultValue={draft?.postal || ""} />
           <p id="postal-hint" className="fine">{postalFieldHint()}</p>
         </div>
       </div>
-      <div className="row two">
-        <div>
-          <RequiredLabel htmlFor="participants">Number of participants</RequiredLabel>
-          <input id="participants" name="participants" inputMode="numeric" min={1} max={200} step={1} required aria-required="true" defaultValue={draft?.participants || ""} />
-        </div>
-        <div>
-          <RequiredLabel htmlFor="goal">Goal your group keeps ($)</RequiredLabel>
-          <input id="goal" name="goal" inputMode="decimal" min={100} required aria-required="true" defaultValue={draft?.goal || ""} />
-        </div>
+      <div className="estimate-optional">
+        <button type="button" className="btn btn-ghost" aria-expanded={estimateOpen} aria-controls="estimate-fields" onClick={() => setEstimateOpen((open) => !open)}>
+          See my estimate
+        </button>
+        {usingLast ? (
+          <p className="fine" id="last-estimate-note">
+            Using your last estimate — <button type="button" className="text-button" onClick={() => { setEstimateOpen(true); setUsingLast(false); document.getElementById("goal")?.focus(); }}>change</button>
+          </p>
+        ) : null}
+        {estimateOpen ? (
+          <div id="estimate-fields">
+            <h3>Calculate your fundraiser</h3>
+            <p className="fine">Optional. You can start without this.</p>
+            <div className="row two">
+              <div>
+                <label htmlFor="participants">Number of participants</label>
+                <input id="participants" name="participants" inputMode="numeric" min={1} max={200} step={1} value={participants} onChange={(event) => setParticipants(event.target.value)} />
+              </div>
+              <div>
+                <label htmlFor="goal">Goal your group keeps ($)</label>
+                <input id="goal" name="goal" inputMode="decimal" min={100} value={goal} onChange={(event) => setGoal(event.target.value)} />
+              </div>
+            </div>
+          </div>
+        ) : (
+          <>
+            <input type="hidden" name="participants" value={participants} />
+            <input type="hidden" name="goal" value={goal} />
+          </>
+        )}
       </div>
       <label htmlFor="howHeard">How did you hear about us?</label>
       <select id="howHeard" name="howHeard" defaultValue={draft?.howHeard || ""}>
@@ -389,7 +443,7 @@ export function ApplyForm({ sports, sportsError }: { sports: SportChoice[]; spor
       </div>
       {error ? <div className="alert error" role="status">{error}</div> : null}
       <button className="btn btn-navy" type="submit" disabled={pending || sportsError}>
-        {pending ? "Calculating…" : "See my estimate"}
+        {pending ? "Saving…" : "Start my fundraiser"}
       </button>
       <p className="fine">Your information is saved to Sweet Success and used to set up the fundraiser. It is not sold. The updates box starts unchecked.</p>
     </form>

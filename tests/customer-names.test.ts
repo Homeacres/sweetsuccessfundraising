@@ -9,6 +9,7 @@ import {
   publicCatalogProduct,
   receiptCandyName,
   stripeCheckoutProduct,
+  stripeFlavourLines,
 } from "@/lib/public-names";
 
 const SOURCE_NAMES = ["Skittles", "Jolly Ranchers", "Mini gummy bears"] as const;
@@ -135,6 +136,16 @@ describe("customer-facing product names", () => {
       name: "Hawks fundraiser",
       description: "1 freeze-dried candy bag. Bulk delivery to the team organizer.",
     });
+    const flavours = stripeFlavourLines({
+      campaignName: "Hawks",
+      rows: [
+        { productId: "original", qty: 2, cents: 2400, name: "Original" },
+        { productId: "berry", qty: 1, cents: 1200, name: "Berry" },
+      ],
+    });
+    expect(flavours.map((line) => line.name)).toEqual(["Original", "Berry"]);
+    expect(flavours.reduce((sum, line) => sum + line.quantity * line.unitAmount, 0)).toBe(3600);
+    expect(flavours.every((line) => line.unitAmount === 1200)).toBe(true);
     expect(receiptCandyName(null)).toBe("Freeze-dried candy");
     expect(receiptCandyName("Free Pass Crunches")).toBe("Free Pass Crunches");
   });
@@ -202,9 +213,12 @@ describe("customer-facing product names", () => {
   });
 
   it("attaches finished-product photos by sort order and keeps brand words out of the alt text", () => {
-    expect(productPhotoForSort(1)?.src).toBe("/photos/fruit-chews.jpg");
-    expect(productPhotoForSort(2)?.src).toBe("/photos/spheres.jpg");
-    expect(productPhotoForSort(3)?.src).toBe("/photos/bears.jpg");
+    expect(productPhotoForSort(1)?.src).toBe("/products/original.png");
+    expect(productPhotoForSort(2)?.src).toBe("/products/berry.png");
+    expect(productPhotoForSort(3)?.src).toBe("/products/sour.png");
+    expect(productPhotoForSort(1)?.alt).toContain("Original");
+    expect(productPhotoForSort(2)?.alt).toContain("Berry");
+    expect(productPhotoForSort(3)?.alt).toContain("Sour");
     expect(productPhotoForSort(4)).toBeNull();
     expect(productPhotoForSort(null)).toBeNull();
     for (const order of [1, 2, 3]) {
