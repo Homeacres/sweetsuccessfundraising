@@ -29,7 +29,7 @@ export function AdminCalendar({ view, mode }: { view: MonthView; mode: CalendarM
         <h2>{view.label}</h2>
         <Link className="btn btn-ghost" href={query(view.next)} aria-label="Next month">Next</Link>
       </div>
-      <p className="muted">{view.bookedCount} booked · {view.requestedCount} requested this month</p>
+      <p className="muted">{mode === "fulfillment" ? `${view.bookedCount} to fulfill this month` : `${view.bookedCount} booked · ${view.requestedCount} requested this month`}</p>
 
       <div className="calendar-agenda">
         {view.agenda.map((week) => (
