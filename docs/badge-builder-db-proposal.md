@@ -1,87 +1,112 @@
-# Badge designs — save later, after sign-off
+# Badge names before a fundraiser goes live
 
-This file is a proposal. Do not run the SQL. Do not create the storage bucket. The badge builder on the preview site does not write to the database. When an organizer locks a design, their browser downloads six PNG files (a print file and a preview for each flavour) plus one zip of those files. The owner reviews that locked sample before any sticker is printed.
+This is a plan. Do not run the SQL. The badge builder on the preview site still only downloads files. It does not write to the database.
 
-## What the page does today
+## Plan
 
-Every group sells all three flavours, so the organizer names all three. Each name is printed on its own sticker. The rim colour is locked to the flavour, and they cannot change it:
-
-| Flavour | Ring |
-| --- | --- |
-| Original | `#EA580C` |
-| Berry | `#DC2626` |
-| Sour | `#84CC16` |
-
-Everything inside the rim is shared. Each product name curves along the top of its own badge, and the group name curves along the bottom of all three, both upright. The logo fills the centre. They also choose the background, accent, text colour, and text outline once, for all three. They can upload a PNG or JPG, or paste a website so the server can suggest a logo and colours. They have to tick “I have the right to use this logo.” before a design with a logo can be locked.
-
-Locking builds a print file and a preview for each flavour, and a zip that contains all six:
-
-- Print file: 1050×1050 PNG at 600 dpi. The die-cut circle is 990×990 pixels, which is 1.65 inches. The rim is 42 pixels (0.07 inch) on the finished sticker, and that same colour continues through an extra 30 pixels (0.05 inch) outside the circle so a slightly off cut still shows the flavour. Pixels outside the full circle are transparent. This is the file to drop into the PTCreate four-up (2×2) template for the Primera LX610 sheet. Original, Berry, and Sour each get one, with that flavour’s exact rim.
-- Preview file: the same picture at 350×350, for a quick look. One per flavour.
-
-No prices and no dates are drawn on any file.
-
-## What we would add later
-
-One small table, `badge_designs`, plus one private storage bucket, `badge-designs`.
-
-Each row is one locked design, linked to the organizer and, when the fundraiser already has a campaign, to that campaign. Drafts are not stored. The ring colour is not a column. The three product names are stored, and the app keeps deriving each rim from its flavour, so a saved row cannot override the colour.
-
-The row would keep the three names, the shared group name, the inside colours, whether the outline is on, the exact rights sentence they ticked, and the time they ticked it. The six PNGs would live in the private bucket. The table would store their object paths, not the image bytes.
-
-Reading and writing would stay on the server, with the service role key, the same way the other private tables work. Row level security would be on, with no access for the public keys. A later admin screen can show the owner the locked print file. The organizer’s browser would still not talk to the table directly.
-
-The website address they paste would not be stored. The logo they picked is already part of the print PNG.
+- After a group is approved and the campaign exists, naming the three products is a required step. The fundraiser cannot take orders until Original, Berry, and Sour each have a locked name.
+- What gets saved is those three names on the campaign. Each one is 1 to 22 characters. Rim colours are not saved. Original, Berry, and Sour stay the way the app tells the bags apart, and the rim colour still comes from the flavour in the app.
+- The organizer’s browser does not write the names. The server checks them first and refuses candy brand names, including close misspellings. All three names are saved together.
+- Parents and buyers then see those names wherever a product is listed: the shop and order page, the parent order list, the receipt page, the receipt email, and the cash-order email.
+- A card payment uses the same custom name on the Stripe test checkout line. The app already refuses a live Stripe key. No new product has to be created in Stripe.
+- The organizer’s dashboard shows the three names. If any name is missing, the shop stays closed and the “you’re live” email does not go out, even when the sale dates have started.
+- An order keeps the names that were saved on it. A later rename does not change old receipts.
+- Sticker artwork is not stored in this step. The print files still download in the browser. Packing lists keep the internal product name so the rim can be matched to the bag.
+- This change is not applied until you approve it.
 
 ## SQL to review
 
-Do not apply this until the owner says so.
+Do not apply this until you say so.
+
+The three columns start empty. Empty means the fundraiser is not live yet. The length checks only run once a name is filled in. The database does not keep a list of candy brands. Before any save, the server must run `blockedBadgeFields` in `lib/badge/brand-names.ts` and refuse the write when a name is blocked.
+
+Row security is turned on for `campaigns`. No public read policy is added. The shop already reads this table from the server, with the service role, which bypasses row security. The browser is not given a database key.
 
 ```sql
 -- Proposal only. Not applied.
 
-create table public.badge_designs (
-  badge_design_id uuid primary key default gen_random_uuid(),
-  organizer_id uuid not null references public.organizers (organizer_id) on delete cascade,
-  campaign_id uuid references public.campaigns (campaign_id) on delete set null,
-  original_name text not null check (char_length(btrim(original_name)) between 1 and 22),
-  berry_name text not null check (char_length(btrim(berry_name)) between 1 and 22),
-  sour_name text not null check (char_length(btrim(sour_name)) between 1 and 22),
-  group_name text not null default '' check (char_length(group_name) <= 22),
-  background_color text not null check (background_color ~ '^#[0-9A-F]{6}$'),
-  accent_color text not null check (accent_color ~ '^#[0-9A-F]{6}$'),
-  text_color text not null check (text_color ~ '^#[0-9A-F]{6}$'),
-  text_outline boolean not null default true,
-  has_logo boolean not null default false,
-  logo_rights_text text,
-  logo_rights_at timestamptz,
-  original_print_object_path text,
-  original_preview_object_path text,
-  berry_print_object_path text,
-  berry_preview_object_path text,
-  sour_print_object_path text,
-  sour_preview_object_path text,
-  locked_at timestamptz not null default now(),
-  created_at timestamptz not null default now(),
-  check (
-    has_logo = false
-    or (logo_rights_at is not null and logo_rights_text is not null)
-  )
-);
+alter table public.campaigns
+  add column original_product_name text,
+  add column berry_product_name text,
+  add column sour_product_name text;
 
-comment on table public.badge_designs is
-  'One locked set of three bag stickers. Ring colours are not stored; Original, Berry, and Sour stay #EA580C, #DC2626, and #84CC16 in the app.';
+alter table public.campaigns
+  add constraint campaigns_original_product_name_len
+    check (original_product_name is null or char_length(btrim(original_product_name)) between 1 and 22),
+  add constraint campaigns_berry_product_name_len
+    check (berry_product_name is null or char_length(btrim(berry_product_name)) between 1 and 22),
+  add constraint campaigns_sour_product_name_len
+    check (sour_product_name is null or char_length(btrim(sour_product_name)) between 1 and 22),
+  add constraint campaigns_product_names_together
+    check (
+      (original_product_name is null and berry_product_name is null and sour_product_name is null)
+      or (original_product_name is not null and berry_product_name is not null and sour_product_name is not null)
+    );
 
-alter table public.badge_designs enable row level security;
+comment on column public.campaigns.original_product_name is
+  'Locked public name for the Original flavour. The rim colour is not stored.';
+comment on column public.campaigns.berry_product_name is
+  'Locked public name for the Berry flavour. The rim colour is not stored.';
+comment on column public.campaigns.sour_product_name is
+  'Locked public name for the Sour flavour. The rim colour is not stored.';
 
-revoke all on table public.badge_designs from anon, authenticated, public;
-grant select, insert, update, delete on table public.badge_designs to service_role;
-
-create index badge_designs_organizer_idx on public.badge_designs (organizer_id, locked_at desc);
-
-insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
-values ('badge-designs', 'badge-designs', false, 5242880, array['image/png'])
-on conflict (id) do nothing;
+alter table public.campaigns enable row level security;
 ```
 
-The bucket is private. Storage already starts with no public policies, so the service role is the only way in. Do not add a public read policy.
+## Rollback
+
+Do not run this until you say so. It removes only the three name columns and their checks. It leaves row security as it is.
+
+```sql
+-- Proposal only. Not applied.
+
+alter table public.campaigns
+  drop constraint if exists campaigns_product_names_together,
+  drop constraint if exists campaigns_original_product_name_len,
+  drop constraint if exists campaigns_berry_product_name_len,
+  drop constraint if exists campaigns_sour_product_name_len;
+
+alter table public.campaigns
+  drop column if exists original_product_name,
+  drop column if exists berry_product_name,
+  drop column if exists sour_product_name;
+```
+
+## Stripe test checkout
+
+Yes. A test-mode Checkout Session can show a custom line name. The app already sends `line_items[].price_data.product_data.name` in `lib/checkout.ts`, and `assertStripeTestKey` rejects any secret that does not start with `sk_test_`. Stripe treats that name as display text for the session. A locked name of at most 22 characters fits. The Stripe Dashboard does not need a new product. Today a card order is one line titled with the campaign name, not one line per flavour. The later code change would put each locked name on that test-mode line.
+
+## Code to change later
+
+No application code is changed in this step. These are the files a later change would touch, after this SQL is approved and applied.
+
+Save the names and block go-live:
+
+- `components/BadgeBuilder.tsx` — locking the design sends the three names to the server.
+- `app/o/badge/page.tsx` — the builder becomes a step on the organizer’s campaign, after approval.
+- `app/api/badge/names/route.ts` — keeps the brand check, then writes the three columns.
+- `lib/badge/brand-names.ts` — the server-side brand check. The brand list stays in this file only.
+- `lib/badge/spec.ts` — the lock rules (all three names, length, brand).
+- `lib/applications.ts` — a new campaign is still created at approval, with the three name columns left empty.
+- `lib/flow-mail.ts` — after the sale window is agreed, the organizer is sent to name the products before orders open.
+- `lib/checkout.ts` — `sellingError` refuses orders while any of the three names is empty, and each saved order line stores that flavour’s locked name.
+- `lib/flow-run.ts` — the live email waits until the three names are saved.
+- `lib/email/flow-copy.ts` — the “you’re live” note is the one that must wait.
+- `app/o/dashboard/[token]/page.tsx` and `components/FlowScreens.tsx` — the dashboard shows the three names and that orders are closed until they are locked.
+
+Show the names to parents and buyers:
+
+- `lib/catalog.ts` — the shop title for each flavour comes from the campaign columns. `sport_product_names` stays the fallback only until a campaign has locked names.
+- `lib/public-names.ts` — the cart line, the receipt label, and the Stripe line name use the locked name.
+- `components/Shop.tsx` and `components/CampaignShop.tsx` — the order page.
+- `app/t/[teamSlug]/page.tsx`, `app/t/[teamSlug]/[playerSlug]/page.tsx`, and `app/s/[shareToken]/page.tsx` — they load that shop.
+- `app/p/ledger/[parentToken]/page.tsx` — the parent order list and ledger. It already prints `line_items.display_name`.
+- `app/l/[parentToken]/page.tsx` — the parent leaderboard. It does not list products today.
+- `app/checkout/success/page.tsx` — the card confirmation. It shows the total and bag count today, not each name.
+- `app/r/[receiptToken]/page.tsx` — the receipt page.
+- `lib/fulfill.ts` and `lib/email/copy.ts` — the card receipt email.
+- `lib/cash-receipt-mail.ts` — the cash-order email.
+
+Leave the internal packing name alone:
+
+- `lib/pick-list.ts` and `app/admin/campaigns/[campaignId]/page.tsx` — production totals and the pick list keep the internal product name so packers can match the rim. They do not switch to the public badge name in this plan.
