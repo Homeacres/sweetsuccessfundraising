@@ -39,15 +39,18 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
           <div>
             <span className="eyebrow">Alberta teams, clubs and groups</span>
             <h1>Raise more.<br /><em>Stress less.</em></h1>
-            <p className="lede">
-              Freeze-dried candy fundraisers for local groups. Supporters pay online, we make and deliver the order, and your organizer hands it out.
-            </p>
             <div className="stats">
               <div><strong className="stat-phrase">Pay online or by order sheet</strong></div>
               <div><strong>$0</strong><span>upfront to your group</span></div>
             </div>
             <p>{TEAM_KEEP_ABOUT}</p>
             <p><a className="btn btn-gold" href="#apply">Start my fundraiser</a></p>
+            <div className="about-us" id="about">
+              <h2>{ABOUT_US.heading}</h2>
+              <p className="about-tagline">{ABOUT_US.tagline}</p>
+              <p className="about-body">{ABOUT_US.body}</p>
+              <p className="about-signoff">{ABOUT_US.signOff}</p>
+            </div>
           </div>
           <div>
             {!configured && <p className="lede">The application form needs the server environment before it can save.</p>}
@@ -133,14 +136,6 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
         </div>
       </section>
 
-      <section className="section alt" id="about">
-        <div className="wrap about-us">
-          <h2>{ABOUT_US.heading}</h2>
-          <p className="sub about-tagline">{ABOUT_US.tagline}</p>
-          <p className="about-body">{ABOUT_US.body}</p>
-          <p className="about-signoff">{ABOUT_US.signOff}</p>
-        </div>
-      </section>
     </main>
   );
 }

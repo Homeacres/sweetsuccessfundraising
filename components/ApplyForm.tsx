@@ -6,7 +6,7 @@ import { applyThanksHeading } from "@/lib/apply-heading";
 import { OTHER_SPORT, SPORT_LIST_ERROR, type SportChoice } from "@/lib/apply-sport";
 import { CASL_CONSENT_TEXT } from "@/lib/consent";
 import { type BagEstimate } from "@/lib/estimate";
-import { formatQuoteGoal, SHELF_STABLE_NOTE, TEAM_KEEP_ABOUT } from "@/lib/quote-copy";
+import { formatQuoteGoal, SHELF_STABLE_HEADING, SHELF_STABLE_NOTE, TEAM_KEEP_ABOUT } from "@/lib/quote-copy";
 import { resumeFoundNote } from "@/lib/resume-copy";
 import type { ResumeDraft } from "@/lib/resume";
 import { WAITLIST_CONTACT_EMAIL, WAITLIST_CONTACT_NAME, WAITLIST_CONTACT_SITE, WAITLIST_CONTACT_SITE_URL, WAITLIST_MAILING_ADDRESS, WAITLIST_RESULT_NOTE, postalFieldHint, waitlistHeadline } from "@/lib/waitlist-copy";
@@ -23,6 +23,15 @@ const HEARD = [
 ];
 
 type Done = "saved" | "already" | "away";
+
+function ShelfNote() {
+  return (
+    <div className="shelf-note">
+      <p className="shelf-note-title">{SHELF_STABLE_HEADING}</p>
+      <p>{SHELF_STABLE_NOTE}</p>
+    </div>
+  );
+}
 
 const STORAGE_KEY = "ssf-calculator-v1";
 const LAST_ESTIMATE_KEY = "ssf-last-estimate";
@@ -366,7 +375,7 @@ export function ApplyForm({
     return (
       <div className="card quote-card" id="apply">
         <p id="resume-note">{resumeFoundNote()}</p>
-        <p className="shelf-note">{SHELF_STABLE_NOTE}</p>
+        <ShelfNote />
         <button
           type="button"
           className="btn btn-navy"
@@ -505,7 +514,7 @@ export function ApplyForm({
           </>
         )}
       </div>
-      <p className="shelf-note">{SHELF_STABLE_NOTE}</p>
+      <ShelfNote />
       <label htmlFor="howHeard">How did you hear about us?</label>
       <select id="howHeard" name="howHeard" defaultValue={draft?.howHeard || ""}>
         <option value="">Select an option</option>

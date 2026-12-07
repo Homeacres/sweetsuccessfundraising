@@ -7,7 +7,7 @@ import { bagEstimate, bagEstimateFromStoredCents, bagsEach, totalBagsForGoalCent
 import { applicationApplicantEmail } from "@/lib/email/copy";
 import { dollarsToCents, formatTeamCad } from "@/lib/money";
 import { QUOTE_REUSE_MS, repeatQuotesOpen, sameRecentQuote } from "@/lib/apply";
-import { formatQuoteGoal, onPageQuote, SHELF_STABLE_NOTE, TEAM_KEEP_ABOUT } from "@/lib/quote-copy";
+import { formatQuoteGoal, onPageQuote, SHELF_STABLE_HEADING, SHELF_STABLE_NOTE, TEAM_KEEP_ABOUT } from "@/lib/quote-copy";
 
 const active = ["Hockey", "Soccer", "Other"];
 
@@ -133,9 +133,13 @@ describe("organizer share copy", () => {
     expect(TEAM_KEEP_ABOUT).toBe("Bags are $12 (GST included), and your group keeps $5 on every bag. That's about 42% of every sale.");
     expect(form).toContain("Calculate your fundraiser");
     expect(form).toContain("See my estimate");
+    expect(SHELF_STABLE_HEADING).toBe("Freeze-dried candy for local groups");
     expect(SHELF_STABLE_NOTE).toBe("Our freeze-dried treats are shelf stable, so nothing needs to be kept cold. There's no rush to hand out orders, so deliver them at practices and meetups that are already on the schedule.");
+    expect(form).toContain("SHELF_STABLE_HEADING");
     expect(form).toContain("SHELF_STABLE_NOTE");
     expect(form).toContain("shelf-note");
+    expect(page).toContain('id="about"');
+    expect(page).not.toContain("Supporters pay online, we make and deliver the order");
     expect(form).not.toContain("Apply to run");
     expect(readFileSync("components/Header.tsx", "utf8")).toContain("Get started");
     expect(readFileSync("components/Header.tsx", "utf8")).not.toContain(">Apply<");

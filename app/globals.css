@@ -334,7 +334,7 @@ th, td { text-align: left; padding: 8px 6px; border-bottom: 1px solid var(--line
     position: static; background: transparent; padding: 0;
   }
   .hero { padding: 72px 28px 80px; }
-  .hero-grid { grid-template-columns: 1.1fr 0.9fr; align-items: center; }
+  .hero-grid { grid-template-columns: 1.1fr 0.9fr; align-items: start; }
   .section { padding: 80px 28px; }
   .grid-3 { grid-template-columns: repeat(3, 1fr); }
   .product-photo { aspect-ratio: 3 / 2; }
@@ -345,15 +345,16 @@ th, td { text-align: left; padding: 8px 6px; border-bottom: 1px solid var(--line
 }
 
 #apply, #about { scroll-margin-top: 84px; }
-.about-us { max-width: 40rem; }
-.about-tagline { font-size: 18px; margin-top: 0; }
-.about-body { font-size: 18px; max-width: 38rem; }
+.about-us { max-width: 40rem; margin-top: 28px; }
+.hero .about-us h2 { color: white; font-size: clamp(32px, 6vw, 44px); margin: 0 0 8px; }
+.about-tagline { font-size: 18px; margin: 0; color: rgba(255, 255, 255, 0.72); }
+.about-body { font-size: 18px; max-width: 38rem; color: rgba(255, 255, 255, 0.92); }
 .about-signoff {
   font-family: var(--display);
   font-style: italic;
   font-weight: 800;
   font-size: 32px;
-  color: var(--gold-dark);
+  color: var(--gold-light);
   margin: 20px 0 0;
 }
 .shelf-note {
@@ -365,6 +366,8 @@ th, td { text-align: left; padding: 8px 6px; border-bottom: 1px solid var(--line
   line-height: 1.45;
   color: var(--navy);
 }
+.shelf-note p { margin: 0; }
+.shelf-note .shelf-note-title { font-weight: 700; margin: 0 0 4px; }
 .estimate-optional { margin-top: 8px; }
 .estimate-optional h3 { font-size: 22px; margin: 12px 0 4px; }
 .text-button { background: none; border: 0; padding: 0; color: var(--navy); font-weight: 700; text-decoration: underline; cursor: pointer; }
