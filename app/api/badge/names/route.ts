@@ -1,4 +1,5 @@
 import { blockedBadgeFields } from "@/lib/badge/brand-names";
+import { inappropriateInText } from "@/lib/badge/blocked-words";
 import { allowRequest, requestRateKey } from "@/lib/rate-limit";
 
 export const runtime = "nodejs";
@@ -32,10 +33,14 @@ export async function POST(request: Request) {
     berry: textField(namesRecord, PRODUCT_FIELDS[1]),
     sour: textField(namesRecord, PRODUCT_FIELDS[2]),
   };
-  const fields = blockedBadgeFields({
-    names,
-    groupName: textField(record, "groupName"),
-  });
+  const groupName = textField(record, "groupName");
+  const fields = blockedBadgeFields({ names, groupName });
   if (fields.length) return Response.json({ ok: false, code: "brand", fields }, { status: 400 });
+  const rude: string[] = PRODUCT_FIELDS.filter((field) => inappropriateInText(names[field]));
+  if (inappropriateInText(groupName)) rude.push("groupName");
+  if (rude.length) return Response.json({ ok: false, code: "inappropriate", fields: rude }, { status: 400 });
+  // When this route saves names, call productNamesLocked(orderCount) in lib/badge/spec.ts.
+  // Any orders row for the campaign, pending or paid, locks the three names.
+  // This route does not write yet.
   return Response.json({ ok: true, code: "ok", fields: [] });
 }

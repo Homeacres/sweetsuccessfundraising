@@ -84,6 +84,7 @@ export const BADGE_COPY = {
   needRights: "Please confirm you have the right to use this logo.",
   needFundraiser: "Please name your product.",
   brandBlocked: "Please leave candy brand names off your badge. Try a name of your own.",
+  inappropriateName: "[PLACEHOLDER — CORA] Please pick a different name. That word isn’t one we can print on a badge.",
   downloadFailed: "We couldn’t prepare the download. Please try again.",
   rateLimit: "Please wait a moment and try again.",
 

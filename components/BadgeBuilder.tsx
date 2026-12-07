@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { brandInText } from "@/lib/badge/brand-names";
+import { inappropriateInText } from "@/lib/badge/blocked-words";
 import { drawBadge, type BadgeFonts } from "@/lib/badge/draw";
 import { BADGE_IDEAS, cycleSetIndex, namesFromSet } from "@/lib/badge/ideas";
 import { applyLogoPalette, coloursFromLogoUrl, readableLogoCombo } from "@/lib/badge/logo-colours";
@@ -46,6 +47,7 @@ function issueMessage(issue: BadgeIssue): string {
   if (issue.endsWith("_empty")) return BADGE_COPY.needFundraiser;
   if (issue.endsWith("_long")) return BADGE_COPY.nameTooLong;
   if (issue.endsWith("_brand")) return BADGE_COPY.brandBlocked;
+  if (issue.endsWith("_inappropriate")) return BADGE_COPY.inappropriateName;
   return BADGE_COPY.needRights;
 }
 
@@ -323,7 +325,12 @@ export function BadgeBuilder() {
       const verdict = (await reviewed.json()) as { ok?: boolean; code?: string };
       if (!reviewed.ok || !verdict.ok) {
         setIssues(collectIssues());
-        setLockNote(verdict.code === "brand" ? BADGE_COPY.brandBlocked : BADGE_COPY.downloadFailed);
+        const note = verdict.code === "brand"
+          ? BADGE_COPY.brandBlocked
+          : verdict.code === "inappropriate"
+            ? BADGE_COPY.inappropriateName
+            : BADGE_COPY.downloadFailed;
+        setLockNote(note);
         dialogRef.current?.close();
         setLocking(false);
         return;
@@ -385,7 +392,9 @@ export function BadgeBuilder() {
 
   const ideaSets = BADGE_IDEAS[groupType].sets;
   const moods = BADGE_IDEAS[groupType].moods;
-  const brandHit = FLAVOUR_IDS.some((flavour) => brandInText(design.names[flavour])) || Boolean(brandInText(design.groupName));
+  const textBlocked = (value: string) => Boolean(brandInText(value) || inappropriateInText(value));
+  const nameError = (value: string) => (brandInText(value) ? BADGE_COPY.brandBlocked : inappropriateInText(value) ? BADGE_COPY.inappropriateName : "");
+  const brandHit = FLAVOUR_IDS.some((flavour) => textBlocked(design.names[flavour])) || textBlocked(design.groupName);
   const issueLines = [...new Set(issues.map(issueMessage))];
 
   return (
@@ -464,12 +473,12 @@ export function BadgeBuilder() {
               <input
                 id={`product-${id}`}
                 aria-describedby="products-help"
-                aria-invalid={Boolean(brandInText(design.names[id]))}
+                aria-invalid={textBlocked(design.names[id])}
                 maxLength={NAME_MAX}
                 value={design.names[id]}
                 onChange={(event) => setProductName(id, event.target.value)}
               />
-              {brandInText(design.names[id]) ? <p className="alert error" role="alert">{BADGE_COPY.brandBlocked}</p> : null}
+              {nameError(design.names[id]) ? <p className="alert error" role="alert">{nameError(design.names[id])}</p> : null}
             </div>
           ))}
           <div className="badge-ideas-slot">
@@ -518,7 +527,7 @@ export function BadgeBuilder() {
             label={BADGE_COPY.groupLabel}
             help={BADGE_COPY.groupHelp}
             value={design.groupName}
-            error={brandInText(design.groupName) ? BADGE_COPY.brandBlocked : ""}
+            error={nameError(design.groupName)}
             onChange={(value) => update({ groupName: value })}
           />
         </fieldset>

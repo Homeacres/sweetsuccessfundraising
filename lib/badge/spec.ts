@@ -1,4 +1,5 @@
 import { blockedBadgeFields } from "@/lib/badge/brand-names";
+import { inappropriateInText } from "@/lib/badge/blocked-words";
 import type { ColourMood } from "@/lib/badge/ideas";
 
 /** Finished die-cut circle. 1.65 in at 600 dpi. */
@@ -155,8 +156,12 @@ export type BadgeIssue =
   | "original_brand"
   | "berry_brand"
   | "sour_brand"
+  | "original_inappropriate"
+  | "berry_inappropriate"
+  | "sour_inappropriate"
   | "group_long"
   | "group_brand"
+  | "group_inappropriate"
   | "rights";
 
 const EMPTY_ISSUE: Record<FlavourId, BadgeIssue> = {
@@ -174,6 +179,16 @@ const BRAND_ISSUE: Record<FlavourId, BadgeIssue> = {
   berry: "berry_brand",
   sour: "sour_brand",
 };
+const INAPPROPRIATE_ISSUE: Record<FlavourId, BadgeIssue> = {
+  original: "original_inappropriate",
+  berry: "berry_inappropriate",
+  sour: "sour_inappropriate",
+};
+
+/** Names stay editable until the campaign has any order. */
+export function productNamesLocked(orderCount: number): boolean {
+  return orderCount > 0;
+}
 
 export function issuesForLock(input: {
   names: ProductNames;
@@ -191,6 +206,10 @@ export function issuesForLock(input: {
   for (const field of blockedBadgeFields({ names: input.names, groupName: input.groupName })) {
     issues.push(field === "groupName" ? "group_brand" : BRAND_ISSUE[field]);
   }
+  for (const flavour of FLAVOUR_IDS) {
+    if (inappropriateInText(input.names[flavour])) issues.push(INAPPROPRIATE_ISSUE[flavour]);
+  }
+  if (inappropriateInText(input.groupName)) issues.push("group_inappropriate");
   if (input.hasLogo && !input.rights) issues.push("rights");
   return issues;
 }

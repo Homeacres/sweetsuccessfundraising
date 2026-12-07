@@ -3,6 +3,7 @@ import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { fitCurvedLabel, heroRadius, maxArcSpan, placeArcText } from "@/lib/badge/arc-text";
 import { CANDY_BRANDS, brandInText } from "@/lib/badge/brand-names";
+import { INAPPROPRIATE_WORDS, inappropriateInText } from "@/lib/badge/blocked-words";
 import { applyLogoPalette, contrastRatio, logoColoursFromSamples, readableLogoCombo } from "@/lib/badge/logo-colours";
 import { fetchPublic, PublicUrlError } from "@/lib/badge/fetch-public";
 import { dominantColors } from "@/lib/badge/image-color";
@@ -34,6 +35,7 @@ import {
   designForFlavour,
   issuesForLock,
   lockedRing,
+  productNamesLocked,
   logoFileAllowed,
   paintColours,
 } from "@/lib/badge/spec";
@@ -199,7 +201,9 @@ describe("badge copy and idea lists", () => {
     expect(BADGE_COPY.intro).toBe("Design three round badges for your group, one for each flavour: Original, Berry and Sour. Each outer ring is set by its flavour’s colour and stays put. Everything inside is yours. Your group name, logo and colours carry across all three, and each one gets its own name.");
     expect(BADGE_COPY.downloadBundle).toBe("Download all files");
     expect(BADGE_COPY.downloadBundleHelp).toBe("A zip with all three print files and previews.");
-    expect(readFileSync("lib/badge/copy.ts", "utf8")).not.toContain("PLACEHOLDER");
+    expect(BADGE_COPY.intro).not.toContain("PLACEHOLDER");
+    expect(BADGE_COPY.downloadBundle).not.toContain("PLACEHOLDER");
+    expect(BADGE_COPY.inappropriateName).toContain("[PLACEHOLDER — CORA]");
     expect(BADGE_COPY.productsHeading).toBe("Name your products");
     expect(BADGE_COPY.productsHelp).toBe("You’ll be offering all three flavours, so give each one its own name. This is your chance to personalize your fundraiser. Please refrain from using candy brand names.");
     expect(BADGE_COPY.backgroundHelp).toContain("inside the rim");
@@ -254,6 +258,9 @@ describe("badge copy and idea lists", () => {
     expect(issuesForLock({ names: named, groupName: "Pack", hasLogo: true, rights: true })).toEqual([]);
     expect(issuesForLock({ names: { ...named, berry: "Skitles" }, groupName: "Pack", hasLogo: false, rights: false })).toContain("berry_brand");
     expect(issuesForLock({ names: { ...named, sour: "sk1ttlez" }, groupName: "Pack", hasLogo: false, rights: false })).toContain("sour_brand");
+    expect(issuesForLock({ names: { ...named, original: "sh1t" }, groupName: "Pack", hasLogo: false, rights: false })).toContain("original_inappropriate");
+    expect(productNamesLocked(0)).toBe(false);
+    expect(productNamesLocked(1)).toBe(true);
     expect(badgeFileName("original", "print")).toBe("rainbow-shells-original-print.png");
     expect(badgeFileName("berry", "preview")).toBe("rainbow-shells-berry-preview.png");
     expect(badgeFileName("sour", "print")).toBe("rainbow-shells-sour-print.png");
@@ -375,6 +382,17 @@ describe("candy brand guard", () => {
       }
     }
     for (const name of HELD_NAMES) expect(brandInText(name), name).toBeNull();
+    for (const word of INAPPROPRIATE_WORDS) expect(inappropriateInText(word), word).toBeTruthy();
+    expect(inappropriateInText("sh1t")).toBeTruthy();
+    expect(inappropriateInText("fuk crunch")).toBeTruthy();
+    for (const safe of ["class", "hello", "assistant", "classic", "Scunthorpe", "peacock", "Team Crunch", "Club Crunch", "Group Crunch"]) {
+      expect(inappropriateInText(safe), safe).toBeNull();
+    }
+    for (const list of Object.values(BADGE_IDEAS)) {
+      for (const set of list.sets) {
+        for (const name of set) expect(inappropriateInText(name), name).toBeNull();
+      }
+    }
     expect(readFileSync("components/BadgeBuilder.tsx", "utf8")).not.toContain("HELD_NAMES");
     expect(issuesForLock({
       names: { original: "Camp Crunch", berry: "sk1ttles", sour: "Sour Crunch" },
