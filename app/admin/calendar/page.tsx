@@ -34,7 +34,7 @@ export default async function CalendarPage({ searchParams }: { searchParams: Pro
       status: String(row.status),
       start: row.start_date || "",
       end: row.end_date || "",
-    });
+    }, today);
     if (entry) entries.push(entry);
   }
   for (const row of organizers.data ?? []) {

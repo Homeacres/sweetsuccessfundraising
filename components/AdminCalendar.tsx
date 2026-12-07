@@ -6,7 +6,9 @@ export function AdminCalendar({ view }: { view: MonthView }) {
   return (
     <div className="calendar">
       <ul className="calendar-key">
-        <li><span className="calendar-swatch booked" aria-hidden="true" /> Booked</li>
+        <li><span className="calendar-swatch coming" aria-hidden="true" /> Coming</li>
+        <li><span className="calendar-swatch live" aria-hidden="true" /> Live</li>
+        <li><span className="calendar-swatch complete" aria-hidden="true" /> Complete</li>
         <li><span className="calendar-swatch requested" aria-hidden="true" /> Requested</li>
         <li><span className="calendar-swatch window" aria-hidden="true" /> Open window</li>
       </ul>
@@ -25,7 +27,7 @@ export function AdminCalendar({ view }: { view: MonthView }) {
             {week.items.length === 0 ? <p className="muted">Nothing this week.</p> : null}
             <div className="calendar-items">
               {week.items.map((item) => (
-                <Link key={`${item.kind}-${item.id}`} className={`calendar-item calendar-item-${item.kind}`} href={item.href}>
+                <Link key={`${item.kind}-${item.id}`} className={`calendar-item calendar-item-${item.stage ?? "requested"}`} href={item.href}>
                   <strong>{item.title}</strong>
                   <span>{item.detail}</span>
                   <span>{when(item.start, item.end)}</span>
@@ -52,7 +54,7 @@ export function AdminCalendar({ view }: { view: MonthView }) {
             {week.windows.map((label) => <p key={label} className="calendar-window-label">Open · {label}</p>)}
             <div className="calendar-bars">
               {week.bars.map((bar) => (
-                <Link key={bar.key} className={`calendar-bar calendar-item-${bar.kind}`} href={bar.href} style={barStyle(bar)}>
+                <Link key={bar.key} className={`calendar-bar calendar-item-${bar.stage ?? "requested"}`} href={bar.href} style={barStyle(bar)}>
                   {bar.label}
                 </Link>
               ))}

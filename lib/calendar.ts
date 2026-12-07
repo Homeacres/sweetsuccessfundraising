@@ -1,3 +1,4 @@
+import { campaignStage, type CampaignStage } from "@/lib/campaign-stage";
 import { formatUserDate } from "@/lib/dates";
 
 const DATE_ONLY = /^(\d{4})-(\d{2})-(\d{2})$/;
@@ -5,6 +6,7 @@ const MONTH_ONLY = /^(\d{4})-(\d{2})$/;
 
 export type CalendarEntry = {
   kind: "booked" | "requested";
+  stage: CampaignStage | null;
   id: string;
   href: string;
   title: string;
@@ -40,6 +42,7 @@ export type GridBar = {
   key: string;
   href: string;
   kind: "booked" | "requested";
+  stage: CampaignStage | null;
   label: string;
   startCol: number;
   span: number;
@@ -104,12 +107,13 @@ export function monthBounds(month: string): { start: string; end: string; label:
   return { start, end, label };
 }
 
-export function bookedEntry(row: { id: string; name: string; sport: string; status: string; start: string; end: string }): CalendarEntry | null {
+export function bookedEntry(row: { id: string; name: string; sport: string; status: string; start: string; end: string }, today: string): CalendarEntry | null {
   const start = dateOnly(row.start);
   const end = dateOnly(row.end);
   if (!start || !end || end < start) return null;
   return {
     kind: "booked",
+    stage: campaignStage({ status: row.status, start, end, today }),
     id: row.id,
     href: `/admin/campaigns/${row.id}`,
     title: row.name,
@@ -127,6 +131,7 @@ export function requestedEntry(row: { id: string; organization: string; contact:
   const organization = row.organization.trim() || "Group";
   return {
     kind: "requested",
+    stage: null,
     id: row.id,
     href: "/admin/reviews",
     title: contact ? `${organization} · ${contact}` : organization,
@@ -212,6 +217,7 @@ function barForWeek(entry: CalendarEntry, weekStart: string, weekEnd: string): G
     key: `${entry.kind}-${entry.id}-${weekStart}`,
     href: entry.href,
     kind: entry.kind,
+    stage: entry.stage,
     label: `${entry.title} · ${entry.detail}`,
     startCol,
     span,

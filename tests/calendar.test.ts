@@ -2,10 +2,11 @@ import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { bookedEntry, buildMonthView, requestedEntry, type CalendarEntry, type OpenWindow } from "@/lib/calendar";
 
+const today = "2026-12-07";
 const booked = [
-  entry(bookedEntry({ id: "u11", name: "TEST Hawks U11", sport: "Hockey", status: "active", start: "2026-10-27", end: "2026-11-26" })),
-  entry(bookedEntry({ id: "dance", name: "TEST Hawks Dance", sport: "Dance", status: "active", start: "2026-11-01", end: "2027-01-25" })),
-  entry(bookedEntry({ id: "bob", name: "TEST Bob QA", sport: "Scouts or cadets", status: "active", start: "2026-11-10", end: "2026-12-10" })),
+  entry(bookedEntry({ id: "u11", name: "TEST Hawks U11", sport: "Hockey", status: "active", start: "2026-10-27", end: "2026-11-26" }, today)),
+  entry(bookedEntry({ id: "dance", name: "TEST Hawks Dance", sport: "Dance", status: "active", start: "2026-11-01", end: "2027-01-25" }, today)),
+  entry(bookedEntry({ id: "bob", name: "TEST Bob QA", sport: "Scouts or cadets", status: "active", start: "2026-11-10", end: "2026-12-10" }, today)),
 ];
 
 const requested = [
@@ -35,6 +36,10 @@ describe("admin calendar", () => {
     expect(first?.windows).toEqual(["TEST Late Nov", "TEST Early Dec"]);
     expect(first?.items.map((item) => item.id)).toEqual(["dance", "bob", "late", "early"]);
     expect(first?.items.find((item) => item.id === "dance")?.href).toBe("/admin/campaigns/dance");
+    expect(first?.items.find((item) => item.id === "dance")?.stage).toBe("live");
+    expect(first?.items.find((item) => item.id === "bob")?.stage).toBe("live");
+    expect(booked.find((item) => item.id === "u11")?.stage).toBe("complete");
+    expect(first?.items.find((item) => item.id === "late")?.stage).toBeNull();
     expect(first?.items.find((item) => item.id === "late")?.href).toBe("/admin/reviews");
     expect(first?.items.find((item) => item.id === "late")?.title).toBe("Hawks · Pat Lee");
     expect(view?.agenda.some((week) => week.items.some((item) => item.id === "u11"))).toBe(false);
@@ -45,7 +50,7 @@ describe("admin calendar", () => {
   });
 
   it("drops a campaign with no dates and a request with no window dates", () => {
-    expect(bookedEntry({ id: "x", name: "Open", sport: "Hockey", status: "draft", start: "", end: "" })).toBeNull();
+    expect(bookedEntry({ id: "x", name: "Open", sport: "Hockey", status: "draft", start: "", end: "" }, today)).toBeNull();
     expect(requestedEntry({ id: "y", organization: "", contact: "Ada", start: "2026-12-02", end: "2026-12-01" })).toBeNull();
     expect(buildMonthView("2026-13", "2026-12-07", [], [])).toBeNull();
   });
