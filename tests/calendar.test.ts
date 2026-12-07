@@ -38,7 +38,8 @@ describe("admin calendar", () => {
     expect(first?.items.find((item) => item.id === "dance")?.href).toBe("/admin/campaigns/dance");
     expect(first?.items.find((item) => item.id === "dance")?.stage).toBe("live");
     expect(first?.items.find((item) => item.id === "bob")?.stage).toBe("live");
-    expect(booked.find((item) => item.id === "u11")?.stage).toBe("complete");
+    expect(booked.find((item) => item.id === "u11")?.stage).toBe("packing");
+    expect(booked.find((item) => item.id === "u11")?.detail).toBe("Hockey · Closed - needs packing");
     expect(first?.items.find((item) => item.id === "late")?.stage).toBeNull();
     expect(first?.items.find((item) => item.id === "late")?.href).toBe("/admin/reviews");
     expect(first?.items.find((item) => item.id === "late")?.title).toBe("Hawks · Pat Lee");

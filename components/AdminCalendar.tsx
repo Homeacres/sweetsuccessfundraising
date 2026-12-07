@@ -8,6 +8,8 @@ export function AdminCalendar({ view }: { view: MonthView }) {
       <ul className="calendar-key">
         <li><span className="calendar-swatch coming" aria-hidden="true" /> Coming</li>
         <li><span className="calendar-swatch live" aria-hidden="true" /> Live</li>
+        <li><span className="calendar-swatch packing" aria-hidden="true" /> Packing</li>
+        <li><span className="calendar-swatch shipped" aria-hidden="true" /> Shipped</li>
         <li><span className="calendar-swatch complete" aria-hidden="true" /> Complete</li>
         <li><span className="calendar-swatch requested" aria-hidden="true" /> Requested</li>
         <li><span className="calendar-swatch window" aria-hidden="true" /> Open window</li>

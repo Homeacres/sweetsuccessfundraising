@@ -1,4 +1,4 @@
-import { campaignStage, type CampaignStage } from "@/lib/campaign-stage";
+import { campaignDisplay, type StageTone } from "@/lib/campaign-stage";
 import { formatUserDate } from "@/lib/dates";
 
 const DATE_ONLY = /^(\d{4})-(\d{2})-(\d{2})$/;
@@ -6,7 +6,7 @@ const MONTH_ONLY = /^(\d{4})-(\d{2})$/;
 
 export type CalendarEntry = {
   kind: "booked" | "requested";
-  stage: CampaignStage | null;
+  stage: StageTone | null;
   id: string;
   href: string;
   title: string;
@@ -42,7 +42,7 @@ export type GridBar = {
   key: string;
   href: string;
   kind: "booked" | "requested";
-  stage: CampaignStage | null;
+  stage: StageTone | null;
   label: string;
   startCol: number;
   span: number;
@@ -107,17 +107,18 @@ export function monthBounds(month: string): { start: string; end: string; label:
   return { start, end, label };
 }
 
-export function bookedEntry(row: { id: string; name: string; sport: string; status: string; start: string; end: string }, today: string): CalendarEntry | null {
+export function bookedEntry(row: { id: string; name: string; sport: string; status: string; start: string; end: string; shippingMethod?: string | null }, today: string): CalendarEntry | null {
   const start = dateOnly(row.start);
   const end = dateOnly(row.end);
   if (!start || !end || end < start) return null;
+  const display = campaignDisplay({ status: row.status, start, end, today, shippingMethod: row.shippingMethod });
   return {
     kind: "booked",
-    stage: campaignStage({ status: row.status, start, end, today }),
+    stage: display.tone,
     id: row.id,
     href: `/admin/campaigns/${row.id}`,
     title: row.name,
-    detail: `${row.sport} · ${row.status}`,
+    detail: `${row.sport} · ${display.label}`,
     start,
     end,
   };

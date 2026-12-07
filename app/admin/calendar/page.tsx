@@ -16,7 +16,7 @@ export default async function CalendarPage({ searchParams }: { searchParams: Pro
   const month = /^\d{4}-\d{2}$/.test(requested || "") ? requested! : currentMonth(today);
   const db = supabaseAdmin();
   const [campaigns, organizers, windows] = await Promise.all([
-    db.from("campaigns").select("campaign_id, campaign_name, sport, status, start_date, end_date"),
+    db.from("campaigns").select("campaign_id, campaign_name, sport, status, start_date, end_date, shipping_method"),
     db.from("organizers").select("organizer_id, first_name, last_name, organization_name, requested_window_id, review_status").eq("review_status", "pending"),
     db.from("launch_windows").select("window_id, label, start_date, end_date, is_open"),
   ]);
@@ -34,6 +34,7 @@ export default async function CalendarPage({ searchParams }: { searchParams: Pro
       status: String(row.status),
       start: row.start_date || "",
       end: row.end_date || "",
+      shippingMethod: row.shipping_method,
     }, today);
     if (entry) entries.push(entry);
   }

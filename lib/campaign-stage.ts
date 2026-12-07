@@ -1,60 +1,88 @@
-export type CampaignStage = "coming" | "live" | "complete";
+export type StageTone = "coming" | "live" | "packing" | "shipped" | "complete";
 
-export const STAGE_LABEL: Record<CampaignStage, string> = {
-  coming: "Coming",
-  live: "Live",
-  complete: "Complete",
+export type CampaignDisplay = {
+  tone: StageTone;
+  label: string;
+  /** Delivered or paid out. End date alone does not finish a campaign. */
+  done: boolean;
 };
 
 /**
- * Display stage only. Closed or paid out is complete, and so is any campaign
- * whose end date is before today in America/Edmonton. Live is an active
- * campaign running today. Coming is active or applied with a future start.
+ * Display only. Coming is yellow, live is green, closed or packing is orange,
+ * shipped is blue, and delivered or paid out is red. An active campaign whose
+ * end date has passed stays orange as "Closed - needs packing".
  */
-export function campaignStage(input: {
+export function campaignDisplay(input: {
   status: string;
   start: string | null;
   end: string | null;
   today: string;
-}): CampaignStage {
+  shippingMethod?: string | null;
+}): CampaignDisplay {
   const status = input.status.trim().toLowerCase();
-  if (status === "closed" || status === "paid_out" || (input.end != null && input.end < input.today)) {
-    return "complete";
+  if (status === "delivered" || status === "paid_out") {
+    return { tone: "complete", label: "Complete", done: true };
+  }
+  if (status === "shipped") {
+    const pickup = input.shippingMethod === "group_pickup";
+    return { tone: "shipped", label: pickup ? "Ready for pickup" : "Shipped", done: false };
+  }
+  if (status === "closed" || status === "packing") {
+    return { tone: "packing", label: "Packing", done: false };
+  }
+  if (input.end != null && input.end < input.today) {
+    return { tone: "packing", label: "Closed - needs packing", done: false };
   }
   if (status === "active" && input.start != null && input.end != null && input.start <= input.today && input.today <= input.end) {
-    return "live";
+    return { tone: "live", label: "Live", done: false };
   }
   if ((status === "active" || status === "applied") && input.start != null && input.start > input.today) {
-    return "coming";
+    return { tone: "coming", label: "Coming", done: false };
   }
-  if (status === "active" || status === "applied") return "coming";
-  return "complete";
+  if (status === "active" || status === "applied") {
+    return { tone: "coming", label: "Coming", done: false };
+  }
+  return { tone: "complete", label: "Complete", done: true };
 }
 
-export type StagedCampaign<T> = T & { stage: CampaignStage };
+export type StagedCampaign<T> = T & { display: CampaignDisplay };
 
-export function groupCampaigns<T extends { status: string; start: string | null; end: string | null; name: string }>(
-  rows: T[],
-  today: string,
-): { main: StagedCampaign<T>[]; completed: StagedCampaign<T>[] } {
-  const staged = rows.map((row) => ({ ...row, stage: campaignStage({ status: row.status, start: row.start, end: row.end, today }) }));
-  const main = staged.filter((row) => row.stage !== "complete").sort(byMain);
-  const completed = staged.filter((row) => row.stage === "complete").sort(byCompleted);
+export function groupCampaigns<T extends {
+  status: string;
+  start: string | null;
+  end: string | null;
+  name: string;
+  shippingMethod?: string | null;
+}>(rows: T[], today: string): { main: StagedCampaign<T>[]; completed: StagedCampaign<T>[] } {
+  const staged = rows.map((row) => ({
+    ...row,
+    display: campaignDisplay({
+      status: row.status,
+      start: row.start,
+      end: row.end,
+      today,
+      shippingMethod: row.shippingMethod,
+    }),
+  }));
+  const main = staged.filter((row) => !row.display.done).sort(byMain);
+  const completed = staged.filter((row) => row.display.done).sort(byCompleted);
   return { main, completed };
 }
 
-function byMain<T extends { stage: CampaignStage; start: string | null; name: string }>(a: T, b: T): number {
-  return stageRank(a.stage) - stageRank(b.stage) || compareDate(a.start, b.start) || a.name.localeCompare(b.name);
+function byMain<T extends { display: CampaignDisplay; start: string | null; name: string }>(a: T, b: T): number {
+  return toneRank(a.display.tone) - toneRank(b.display.tone) || compareDate(a.start, b.start) || a.name.localeCompare(b.name);
 }
 
 function byCompleted<T extends { end: string | null; name: string }>(a: T, b: T): number {
   return compareDate(b.end, a.end) || a.name.localeCompare(b.name);
 }
 
-function stageRank(stage: CampaignStage): number {
-  if (stage === "live") return 0;
-  if (stage === "coming") return 1;
-  return 2;
+function toneRank(tone: StageTone): number {
+  if (tone === "live") return 0;
+  if (tone === "coming") return 1;
+  if (tone === "packing") return 2;
+  if (tone === "shipped") return 3;
+  return 4;
 }
 
 function compareDate(a: string | null, b: string | null): number {

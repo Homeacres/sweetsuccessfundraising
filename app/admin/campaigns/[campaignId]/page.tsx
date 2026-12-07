@@ -5,8 +5,9 @@ import { isAdminRequest } from "@/lib/admin-auth";
 import { packLines } from "@/lib/pick-list";
 import { appUrl } from "@/lib/env";
 import { canAdminUndoCashReceived } from "@/lib/ledger-rules";
-import { formatUserDate } from "@/lib/dates";
+import { formatUserDate, todayInEdmonton } from "@/lib/dates";
 import { formatCad, formatTeamCad } from "@/lib/money";
+import { campaignDisplay } from "@/lib/campaign-stage";
 import { campaignCloseDate } from "@/lib/remittance-deadline";
 import { supporterShopPath } from "@/lib/roster";
 import { supabaseAdmin } from "@/lib/supabase/admin";
@@ -42,7 +43,7 @@ export default async function CampaignAdminPage({
 
   const { data: campaign, error } = await db
     .from("campaigns")
-    .select("campaign_id, campaign_name, team_slug, sport, status, start_date, end_date, goal_cad, team_raised_cents, total_raised_cad")
+    .select("campaign_id, campaign_name, team_slug, sport, status, start_date, end_date, goal_cad, team_raised_cents, total_raised_cad, shipping_method")
     .eq("campaign_id", campaignId)
     .maybeSingle();
   if (error) throw error;
@@ -58,6 +59,13 @@ export default async function CampaignAdminPage({
     if (result.error) throw result.error;
   }
 
+  const display = campaignDisplay({
+    status: String(campaign.status),
+    start: campaign.start_date,
+    end: campaign.end_date,
+    today: todayInEdmonton(),
+    shippingMethod: campaign.shipping_method,
+  });
   const grouped = new Map<string, { name: string; orders: Map<string, { buyer: string; email: string; phone: string | null; lines: PickRow[] }> }>();
   for (const row of picks) {
     const player = grouped.get(row.cpId) ?? {
@@ -73,10 +81,15 @@ export default async function CampaignAdminPage({
   return (
     <main className="page wrap">
       <AdminNav />
+      {errorFlag === "step" ? <p className="alert error">That step was already saved, or this campaign is not ready for it.</p> : null}
+      {errorFlag === "ship" ? <p className="alert error">Choose how the order gets to the organizer. A courier needs a carrier.</p> : null}
+      {errorFlag === "cost" ? <p className="alert error">Enter the shipping cost in dollars, like 12.50.</p> : null}
+      <FulfillmentStep campaignId={campaignId} status={String(campaign.status)} />
       <div className="page-head">
         <div>
           <h1>{campaign.campaign_name}</h1>
           <p className="muted">{campaign.sport} · {campaign.status}{campaign.team_slug ? ` · /t/${campaign.team_slug}` : ""}</p>
+          <span className={`stage-pill stage-${display.tone}`}>{display.label}</span>
         </div>
         <div className="page-actions no-print">
           <PrintButton />
@@ -243,4 +256,44 @@ async function LedgerAdmin({ campaignId, endDate }: { campaignId: string; endDat
       {!(remitRes.data ?? []).length ? <p className="muted">No open remittance.</p> : null}
     </section>
   );
+}
+
+function FulfillmentStep({ campaignId, status }: { campaignId: string; status: string }) {
+  if (status === "closed") {
+    return (
+      <form className="no-print" action={`/api/admin/campaigns/${campaignId}/packing`} method="post">
+        <button className="btn btn-navy" type="submit">Start packing</button>
+        <p className="muted">This is the bulk order for the organizer. One step at a time.</p>
+      </form>
+    );
+  }
+  if (status === "packing") {
+    return (
+      <form className="ship-form no-print panel" id="ship-form" action={`/api/admin/campaigns/${campaignId}/shipped`} method="post">
+        <h2>Mark shipped</h2>
+        <p className="muted">How does the whole order get to the organizer?</p>
+        <label><input id="method-deliver" type="radio" name="method" value="we_deliver" required defaultChecked /> We delivered it</label>
+        <label><input id="method-pickup" type="radio" name="method" value="group_pickup" /> Group picks up</label>
+        <label><input id="method-courier" type="radio" name="method" value="courier" /> Courier</label>
+        <div className="courier-fields">
+          <label htmlFor="carrier">Carrier</label>
+          <input id="carrier" name="carrier" />
+          <label htmlFor="tracking">Tracking number <span className="fine">(optional)</span></label>
+          <input id="tracking" name="tracking" />
+        </div>
+        <label htmlFor="cost">Shipping cost (CAD, optional)</label>
+        <input id="cost" name="cost" inputMode="decimal" placeholder="12.50" />
+        <button className="btn btn-navy ship-submit" type="submit">Mark shipped</button>
+        <button className="btn btn-navy pickup-submit" type="submit">Ready for pickup</button>
+      </form>
+    );
+  }
+  if (status === "shipped") {
+    return (
+      <form className="no-print" action={`/api/admin/campaigns/${campaignId}/delivered`} method="post">
+        <button className="btn btn-navy" type="submit">Mark delivered</button>
+      </form>
+    );
+  }
+  return null;
 }
