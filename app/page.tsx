@@ -40,10 +40,8 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
             <span className="eyebrow">Alberta teams, clubs and groups</span>
             <h1>Raise more.<br /><em>Stress less.</em></h1>
             <div className="stats">
-              <div><strong className="stat-phrase">Pay online or by order sheet</strong></div>
               <div><strong>$0</strong><span>upfront to your group</span></div>
             </div>
-            <p>{TEAM_KEEP_ABOUT}</p>
             <p><a className="btn btn-gold" href="#apply">Start my fundraiser</a></p>
             <div className="about-us" id="about">
               <h2>{ABOUT_US.heading}</h2>
