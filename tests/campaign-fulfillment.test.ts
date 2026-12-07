@@ -50,7 +50,7 @@ describe("fulfillment steps", () => {
 
   it("keeps a past end date out of Completed until it is delivered or paid out", () => {
     expect(campaignDisplay({ status: "active", start: "2026-10-27", end: "2026-11-26", today }).label).toBe("Closed - needs packing");
-    expect(campaignDisplay({ status: "closed", start: "2026-11-01", end: "2026-11-20", today }).label).toBe("Packing");
+    expect(campaignDisplay({ status: "closed", start: "2026-11-01", end: "2026-11-20", today }).label).toBe("Closed - needs packing");
     expect(campaignDisplay({ status: "packing", start: "2026-11-01", end: "2026-11-20", today }).tone).toBe("packing");
     expect(campaignDisplay({ status: "shipped", start: "2026-11-01", end: "2026-11-20", today, shippingMethod: "courier" }).label).toBe("Shipped");
     expect(campaignDisplay({ status: "shipped", start: "2026-11-01", end: "2026-11-20", today, shippingMethod: "group_pickup" }).label).toBe("Ready for pickup");

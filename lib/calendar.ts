@@ -1,6 +1,6 @@
 import { campaignDisplay, type StageTone } from "@/lib/campaign-stage";
 import { formatUserDate } from "@/lib/dates";
-import { goalDate, promiseDate, type FulfillmentSettings } from "@/lib/fulfillment-clock";
+import { addCalendarDays, goalDate, promiseDate, type FulfillmentSettings } from "@/lib/fulfillment-clock";
 
 const DATE_ONLY = /^(\d{4})-(\d{2})-(\d{2})$/;
 const MONTH_ONLY = /^(\d{4})-(\d{2})$/;
@@ -16,6 +16,9 @@ export type CalendarEntry = {
   end: string;
   goalOn: string | null;
   promiseOn: string | null;
+  pipeline: boolean;
+  closingSoon: boolean;
+  overdue: boolean;
 };
 
 export type OpenWindow = {
@@ -50,6 +53,7 @@ export type GridBar = {
   href: string;
   kind: "booked" | "requested";
   stage: StageTone | null;
+  overdue: boolean;
   label: string;
   startCol: number;
   span: number;
@@ -123,6 +127,10 @@ export function bookedEntry(
   const end = dateOnly(row.end);
   if (!start || !end || end < start) return null;
   const display = campaignDisplay({ status: row.status, start, end, today, shippingMethod: row.shippingMethod });
+  const status = row.status.trim().toLowerCase();
+  const pipeline = status === "closed" || status === "packing" || status === "shipped" || status === "delivered";
+  const closingSoon = status === "active" && end >= today && end <= addCalendarDays(today, 14);
+  const due = settings ? promiseDate(end, settings) : null;
   return {
     kind: "booked",
     stage: display.tone,
@@ -133,7 +141,10 @@ export function bookedEntry(
     start,
     end,
     goalOn: settings ? goalDate(end, settings) : null,
-    promiseOn: settings ? promiseDate(end, settings) : null,
+    promiseOn: due,
+    pipeline,
+    closingSoon,
+    overdue: pipeline && status !== "delivered" && due != null && today > due,
   };
 }
 
@@ -154,7 +165,26 @@ export function requestedEntry(row: { id: string; organization: string; contact:
     end,
     goalOn: null,
     promiseOn: null,
+    pipeline: false,
+    closingSoon: false,
+    overdue: false,
   };
+}
+
+export type CalendarMode = "fulfillment" | "selling";
+
+/** Fulfillment sits on the deliver-by date. Selling keeps the sale dates. */
+export function entriesForMode(entries: CalendarEntry[], mode: CalendarMode): CalendarEntry[] {
+  if (mode === "selling") {
+    return entries
+      .filter((entry) => entry.kind === "requested" || (entry.kind === "booked" && (entry.stage === "coming" || entry.stage === "live")))
+      .map((entry) => ({ ...entry, goalOn: null, promiseOn: null }));
+  }
+  return entries.filter((entry) => entry.kind === "booked" && (entry.pipeline || entry.closingSoon)).map((entry) => {
+    const on = entry.promiseOn || entry.end;
+    const detail = entry.closingSoon && !entry.pipeline ? entry.detail.replace(/ · [^·]+$/, " · Closing soon") : entry.detail;
+    return { ...entry, start: on, end: on, promiseOn: null, detail };
+  });
 }
 
 export function buildMonthView(month: string, today: string, entries: CalendarEntry[], windows: OpenWindow[]): MonthView | null {
@@ -236,6 +266,7 @@ function barForWeek(entry: CalendarEntry, weekStart: string, weekEnd: string): G
     href: entry.href,
     kind: entry.kind,
     stage: entry.stage,
+    overdue: entry.overdue,
     label: `${entry.title} · ${entry.detail}`,
     startCol,
     span,

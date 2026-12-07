@@ -8,9 +8,9 @@ export type CampaignDisplay = {
 };
 
 /**
- * Display only. Coming is yellow, live is green, closed or packing is orange,
- * shipped is blue, and delivered or paid out is red. An active campaign whose
- * end date has passed stays orange as "Closed - needs packing".
+ * Display only. Coming is yellow, live is green, packing is orange, and a
+ * closed campaign (or an active one past its end date) is orange
+ * "Closed - needs packing". Shipped is blue. Delivered or paid out is red.
  */
 export function campaignDisplay(input: {
   status: string;
@@ -27,8 +27,11 @@ export function campaignDisplay(input: {
     const pickup = input.shippingMethod === "group_pickup";
     return { tone: "shipped", label: pickup ? "Ready for pickup" : "Shipped", done: false };
   }
-  if (status === "closed" || status === "packing") {
+  if (status === "packing") {
     return { tone: "packing", label: "Packing", done: false };
+  }
+  if (status === "closed") {
+    return { tone: "packing", label: "Closed - needs packing", done: false };
   }
   if (input.end != null && input.end < input.today) {
     return { tone: "packing", label: "Closed - needs packing", done: false };

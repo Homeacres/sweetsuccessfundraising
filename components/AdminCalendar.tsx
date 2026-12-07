@@ -1,23 +1,33 @@
 import Link from "next/link";
-import type { GridBar, MonthView } from "@/lib/calendar";
+import { CalendarToggle } from "@/components/CalendarToggle";
+import type { CalendarMode, GridBar, MonthView } from "@/lib/calendar";
 import { formatUserDate } from "@/lib/dates";
 
-export function AdminCalendar({ view }: { view: MonthView }) {
+export function AdminCalendar({ view, mode }: { view: MonthView; mode: CalendarMode }) {
+  const query = (month: string) => `/admin/calendar?month=${month}&view=${mode}`;
   return (
     <div className="calendar">
-      <ul className="calendar-key">
-        <li><span className="calendar-swatch coming" aria-hidden="true" /> Coming</li>
-        <li><span className="calendar-swatch live" aria-hidden="true" /> Live</li>
-        <li><span className="calendar-swatch packing" aria-hidden="true" /> Packing</li>
-        <li><span className="calendar-swatch shipped" aria-hidden="true" /> Shipped</li>
-        <li><span className="calendar-swatch complete" aria-hidden="true" /> Complete</li>
-        <li><span className="calendar-swatch requested" aria-hidden="true" /> Requested</li>
-        <li><span className="calendar-swatch window" aria-hidden="true" /> Open window</li>
-      </ul>
+      <CalendarToggle month={view.month} view={mode} />
+      {mode === "fulfillment" ? (
+        <ul className="calendar-key">
+          <li><span className="calendar-swatch live" aria-hidden="true" /> Closing soon</li>
+          <li><span className="calendar-swatch packing" aria-hidden="true" /> Packing</li>
+          <li><span className="calendar-swatch shipped" aria-hidden="true" /> Shipped</li>
+          <li><span className="calendar-swatch complete" aria-hidden="true" /> Complete</li>
+          <li><span className="calendar-swatch overdue" aria-hidden="true" /> Overdue</li>
+        </ul>
+      ) : (
+        <ul className="calendar-key">
+          <li><span className="calendar-swatch coming" aria-hidden="true" /> Coming</li>
+          <li><span className="calendar-swatch live" aria-hidden="true" /> Live</li>
+          <li><span className="calendar-swatch requested" aria-hidden="true" /> Requested</li>
+          <li><span className="calendar-swatch window" aria-hidden="true" /> Open window</li>
+        </ul>
+      )}
       <div className="calendar-toolbar">
-        <Link className="btn btn-ghost" href={`/admin/calendar?month=${view.prev}`} aria-label="Previous month">Prev</Link>
+        <Link className="btn btn-ghost" href={query(view.prev)} aria-label="Previous month">Prev</Link>
         <h2>{view.label}</h2>
-        <Link className="btn btn-ghost" href={`/admin/calendar?month=${view.next}`} aria-label="Next month">Next</Link>
+        <Link className="btn btn-ghost" href={query(view.next)} aria-label="Next month">Next</Link>
       </div>
       <p className="muted">{view.bookedCount} booked · {view.requestedCount} requested this month</p>
 
@@ -32,7 +42,7 @@ export function AdminCalendar({ view }: { view: MonthView }) {
             {week.items.length === 0 && week.markers.length === 0 ? <p className="muted">Nothing this week.</p> : null}
             <div className="calendar-items">
               {week.items.map((item) => (
-                <Link key={`${item.kind}-${item.id}`} className={`calendar-item calendar-item-${item.stage ?? "requested"}`} href={item.href}>
+                <Link key={`${item.kind}-${item.id}`} className={itemClass(item.stage, item.overdue)} href={item.href}>
                   <strong>{item.title}</strong>
                   <span>{item.detail}</span>
                   <span>{when(item.start, item.end)}</span>
@@ -62,7 +72,7 @@ export function AdminCalendar({ view }: { view: MonthView }) {
             {week.windows.map((label) => <p key={label} className="calendar-window-label">Open · {label}</p>)}
             <div className="calendar-bars">
               {week.bars.map((bar) => (
-                <Link key={bar.key} className={`calendar-bar calendar-item-${bar.stage ?? "requested"}`} href={bar.href} style={barStyle(bar)}>
+                <Link key={bar.key} className={`calendar-bar calendar-item-${bar.stage ?? "requested"}${bar.overdue ? " calendar-item-overdue" : ""}`} href={bar.href} style={barStyle(bar)}>
                   {bar.label}
                 </Link>
               ))}
@@ -72,6 +82,10 @@ export function AdminCalendar({ view }: { view: MonthView }) {
       </div>
     </div>
   );
+}
+
+function itemClass(stage: string | null, overdue: boolean): string {
+  return ["calendar-item", `calendar-item-${stage ?? "requested"}`, overdue ? "calendar-item-overdue" : ""].filter(Boolean).join(" ");
 }
 
 function when(start: string, end: string): string {

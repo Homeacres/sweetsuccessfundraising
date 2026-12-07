@@ -336,6 +336,16 @@ textarea { min-height: 88px; }
 .calendar-item-coming strong, .calendar-item-live strong, .calendar-item-packing strong, .calendar-item-shipped strong, .calendar-item-complete strong, .calendar-item-requested strong { color: inherit; }
 .ship-form { display: grid; gap: 8px; margin-top: 12px; }
 .ship-form .btn { width: auto; }
+.ship-choice {
+  display: flex; align-items: center; gap: 12px; width: 100%; min-height: 48px;
+  margin: 0; padding: 8px 4px; text-transform: none; letter-spacing: 0; font-size: 16px; font-weight: 700;
+}
+.ship-choice input[type="radio"] { width: 22px; height: 22px; min-height: 22px; flex: 0 0 22px; margin: 0; }
+.calendar-toggle { display: grid; grid-template-columns: 1fr 1fr; margin: 0 0 14px; border: 2px solid var(--navy); border-radius: 12px; overflow: hidden; }
+.calendar-toggle a { min-height: 52px; display: flex; align-items: center; justify-content: center; font-weight: 800; text-decoration: none; color: var(--navy); background: white; }
+.calendar-toggle a[aria-current="page"] { background: var(--navy); color: white; }
+.calendar-item-overdue { outline: 3px solid #9b2c2c; outline-offset: -3px; font-weight: 800; }
+.calendar-swatch.overdue { background: white; box-shadow: inset 0 0 0 3px #9b2c2c; }
 .courier-fields { display: none; }
 .ship-form:has(#method-courier:checked) .courier-fields { display: block; }
 .ship-submit { display: inline-flex; }

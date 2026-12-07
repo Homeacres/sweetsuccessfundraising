@@ -285,9 +285,9 @@ function FulfillmentStep({ campaignId, status }: { campaignId: string; status: s
       <form className="ship-form no-print panel" id="ship-form" action={`/api/admin/campaigns/${campaignId}/shipped`} method="post">
         <h2>Mark shipped</h2>
         <p className="muted">How does the whole order get to the organizer?</p>
-        <label><input id="method-deliver" type="radio" name="method" value="we_deliver" required defaultChecked /> We delivered it</label>
-        <label><input id="method-pickup" type="radio" name="method" value="group_pickup" /> Group picks up</label>
-        <label><input id="method-courier" type="radio" name="method" value="courier" /> Courier</label>
+        <label className="ship-choice"><input id="method-deliver" type="radio" name="method" value="we_deliver" required defaultChecked /> We delivered it</label>
+        <label className="ship-choice"><input id="method-pickup" type="radio" name="method" value="group_pickup" /> Group picks up</label>
+        <label className="ship-choice"><input id="method-courier" type="radio" name="method" value="courier" /> Courier</label>
         <div className="courier-fields">
           <label htmlFor="carrier">Carrier</label>
           <input id="carrier" name="carrier" />

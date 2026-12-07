@@ -1,8 +1,9 @@
+import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { AdminCalendar } from "@/components/AdminCalendar";
 import { AdminNav } from "@/components/AdminNav";
 import { isAdminRequest } from "@/lib/admin-auth";
-import { bookedEntry, buildMonthView, currentMonth, dateOnly, requestedEntry, type CalendarEntry, type OpenWindow } from "@/lib/calendar";
+import { bookedEntry, buildMonthView, currentMonth, dateOnly, entriesForMode, requestedEntry, type CalendarEntry, type CalendarMode, type OpenWindow } from "@/lib/calendar";
 import { readFulfillmentSettings } from "@/lib/fulfillment-clock";
 import { todayInEdmonton } from "@/lib/dates";
 import { supabaseAdmin } from "@/lib/supabase/admin";
@@ -10,9 +11,13 @@ import { supabaseAdmin } from "@/lib/supabase/admin";
 export const metadata = { title: "Calendar", robots: { index: false, follow: false } };
 export const dynamic = "force-dynamic";
 
-export default async function CalendarPage({ searchParams }: { searchParams: Promise<{ month?: string }> }) {
+export default async function CalendarPage({ searchParams }: { searchParams: Promise<{ month?: string; view?: string }> }) {
   if (!(await isAdminRequest())) redirect("/admin/login");
-  const { month: requested } = await searchParams;
+  const { month: requested, view: requestedView } = await searchParams;
+  const savedView = (await cookies()).get("ssf_calendar_view")?.value;
+  const mode: CalendarMode = requestedView === "selling" || requestedView === "fulfillment"
+    ? requestedView
+    : savedView === "selling" ? "selling" : "fulfillment";
   const today = todayInEdmonton();
   const month = /^\d{4}-\d{2}$/.test(requested || "") ? requested! : currentMonth(today);
   const db = supabaseAdmin();
@@ -61,7 +66,8 @@ export default async function CalendarPage({ searchParams }: { searchParams: Pro
     if (!start || !end) continue;
     open.push({ id: row.window_id, label: row.label, start, end });
   }
-  const view = buildMonthView(month, today, entries, open) ?? buildMonthView(currentMonth(today), today, entries, open);
+  const shown = entriesForMode(entries, mode);
+  const view = buildMonthView(month, today, shown, mode === "selling" ? open : []) ?? buildMonthView(currentMonth(today), today, shown, mode === "selling" ? open : []);
   if (!view) throw new Error("Calendar month is not valid");
 
   return (
@@ -71,7 +77,7 @@ export default async function CalendarPage({ searchParams }: { searchParams: Pro
         <form action="/api/admin/logout" method="post"><button className="btn btn-ghost" type="submit">Sign out</button></form>
       </div>
       <AdminNav />
-      <AdminCalendar view={view} />
+      <AdminCalendar view={view} mode={mode} />
     </main>
   );
 }

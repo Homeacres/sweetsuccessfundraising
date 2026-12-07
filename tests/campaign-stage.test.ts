@@ -11,7 +11,8 @@ describe("campaign stage", () => {
     expect(campaignDisplay({ status: "active", start: "2026-12-07", end: "2026-12-10", today }).label).toBe("Live");
     expect(campaignDisplay({ status: "active", start: "2026-10-27", end: "2026-11-26", today }).label).toBe("Closed - needs packing");
     expect(campaignDisplay({ status: "active", start: "2026-10-27", end: "2026-11-26", today }).done).toBe(false);
-    expect(campaignDisplay({ status: "closed", start: "2026-12-01", end: "2026-12-20", today }).label).toBe("Packing");
+    expect(campaignDisplay({ status: "closed", start: "2026-12-01", end: "2026-12-20", today }).label).toBe("Closed - needs packing");
+    expect(campaignDisplay({ status: "packing", start: "2026-12-01", end: "2026-12-20", today }).label).toBe("Packing");
     expect(campaignDisplay({ status: "shipped", start: "2026-12-01", end: "2026-12-20", today, shippingMethod: "group_pickup" }).label).toBe("Ready for pickup");
     expect(campaignDisplay({ status: "paid_out", start: "2026-12-01", end: "2026-12-20", today }).done).toBe(true);
   });

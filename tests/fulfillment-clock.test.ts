@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { bookedEntry, buildMonthView } from "@/lib/calendar";
+import { bookedEntry, buildMonthView, entriesForMode } from "@/lib/calendar";
 import { fulfillmentClock, fulfillmentStats, readFulfillmentSettings } from "@/lib/fulfillment-clock";
 
 const settings = { promiseDays: 14, goalDays: 7 };
@@ -44,5 +44,13 @@ describe("fulfillment clock", () => {
     expect(promiseWeek?.markers.some((marker) => marker.kind === "promise")).toBe(true);
     expect(entry?.goalOn).toBe("2026-12-03");
     expect(entry?.promiseOn).toBe("2026-12-10");
+    const closing = bookedEntry({ id: "bob", name: "TEST Bob QA", sport: "Scouts or cadets", status: "active", start: "2026-11-10", end: "2026-12-10" }, today, settings);
+    const closed = bookedEntry({ id: "old", name: "Closed", sport: "Hockey", status: "closed", start: "2026-10-01", end: "2026-11-01" }, today, settings);
+    const fulfillment = entriesForMode([entry, closing, closed].filter((item) => item != null), "fulfillment");
+    expect(fulfillment.map((item) => item.id)).toEqual(["bob", "old"]);
+    expect(fulfillment.find((item) => item.id === "bob")?.detail).toContain("Closing soon");
+    expect(fulfillment.find((item) => item.id === "bob")?.start).toBe("2026-12-24");
+    const selling = entriesForMode([entry, closing, closed].filter((item) => item != null), "selling");
+    expect(selling.map((item) => item.id)).toEqual(["bob"]);
   });
 });
