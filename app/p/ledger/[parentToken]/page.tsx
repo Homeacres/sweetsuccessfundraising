@@ -5,7 +5,7 @@ import { formatUserDate, todayInEdmonton } from "@/lib/dates";
 import { appUrl, supabaseConfigured } from "@/lib/env";
 import { countsOnLeaderboard, isUnguessableToken, leaderboardCashMode } from "@/lib/ledger-rules";
 import { formatCad } from "@/lib/money";
-import { describeRemittanceDeadline, parseRemittanceDeadline, remittanceDeadlineDate } from "@/lib/remittance-deadline";
+import { campaignCloseDate } from "@/lib/remittance-deadline";
 import { supporterShopPath } from "@/lib/roster";
 import { supabaseAdmin } from "@/lib/supabase/admin";
 
@@ -71,15 +71,13 @@ export default async function LedgerPage({
     db.from("families").select("parent_first_name, parent_last_name").eq("family_id", ledger.family_id).maybeSingle(),
     db.from("campaign_participants").select("share_token").eq("cp_id", ledger.cp_id).maybeSingle(),
     db.from("campaigns").select("campaign_name, sport, status, start_date, end_date").eq("campaign_id", ledger.campaign_id).maybeSingle(),
-    db.from("platform_config").select("key, value").in("key", ["remittance_deadline", "leaderboard_cash_counting"]),
+    db.from("platform_config").select("value").eq("key", "leaderboard_cash_counting").maybeSingle(),
   ]);
   const parentName = `${familyRes.data?.parent_first_name || ""} ${familyRes.data?.parent_last_name || ""}`.trim() || "Parent";
   const shareToken = shareRes.data?.share_token;
   const campaign = campaignRes.data;
-  const config = new Map((configRes.data ?? []).map((row) => [row.key, row.value]));
-  const deadlineSetting = parseRemittanceDeadline(config.get("remittance_deadline"));
-  const deadline = remittanceDeadlineDate(deadlineSetting, campaign?.end_date ?? null);
-  const mode = leaderboardCashMode(config.get("leaderboard_cash_counting"));
+  const deadline = campaignCloseDate(campaign?.end_date ?? null);
+  const mode = leaderboardCashMode(configRes.data?.value);
   const pastDeadline = Boolean(deadline && todayInEdmonton() > deadline);
   const notice = ERRORS[query.error || ""] || (query.saved ? "Cash order saved." : query.received ? "Cash marked received." : query.cancelled ? "Cash order cancelled." : null);
 
@@ -106,9 +104,9 @@ export default async function LedgerPage({
         <article className="panel"><h3>Due to Sweet Success</h3><p>{formatCad(ledger.cash_due_to_ssf_cents || 0)}</p></article>
       </div>
 
-      <p className="muted">Remittance deadline: {deadline ? formatUserDate(deadline) : describeRemittanceDeadline(deadlineSetting)}. Cash not remitted by then is left out of the team order.</p>
+      <p className="muted">Payment is due by the campaign close date{deadline ? ` (${formatUserDate(deadline)})` : ""}. An order that is not fully paid by then is not processed.</p>
       {pastDeadline && ledger.cash_due_to_ssf_cents > 0 ? (
-        <p className="alert">The remittance deadline has passed. You can still pay Sweet Success. Those bags will not be packed.</p>
+        <p className="alert">The campaign close date has passed. You can still pay Sweet Success. Those orders will not be processed.</p>
       ) : null}
       {ledger.cash_due_to_ssf_cents > 0 ? (
         <form action="/api/ledger/remit" method="post">

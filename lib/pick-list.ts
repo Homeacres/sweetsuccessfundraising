@@ -1,5 +1,5 @@
 import { todayInEdmonton } from "@/lib/dates";
-import { cashCountsForProduction, parseRemittanceDeadline, remittanceDeadlineDate } from "@/lib/remittance-deadline";
+import { campaignCloseDate, cashCountsForProduction } from "@/lib/remittance-deadline";
 import { supabaseAdmin } from "@/lib/supabase/admin";
 
 export type PackLine = {
@@ -33,8 +33,7 @@ export async function packLines(campaignId: string): Promise<PackLine[]> {
   const db = supabaseAdmin();
   const { data: campaign, error: campaignError } = await db.from("campaigns").select("sport, end_date").eq("campaign_id", campaignId).maybeSingle();
   if (campaignError) throw campaignError;
-  const { data: deadlineRow } = await db.from("platform_config").select("value").eq("key", "remittance_deadline").maybeSingle();
-  const deadline = remittanceDeadlineDate(parseRemittanceDeadline(deadlineRow?.value), campaign?.end_date ?? null);
+  const deadline = campaignCloseDate(campaign?.end_date ?? null);
   const { data: sport } = campaign?.sport
     ? await db.from("sports").select("sport_id").eq("sport_name", campaign.sport).maybeSingle()
     : { data: null };

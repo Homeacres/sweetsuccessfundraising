@@ -20,7 +20,7 @@ import {
 } from "@/lib/ledger-rules";
 import { rowIsTest } from "@/lib/live-sale";
 import { goalPercent } from "@/lib/standings";
-import { cashCountsForProduction, parseRemittanceDeadline, remittanceDeadlineDate } from "@/lib/remittance-deadline";
+import { campaignCloseDate, cashCountsForProduction } from "@/lib/remittance-deadline";
 import { supporterShopPath } from "@/lib/roster";
 import { splitBundleCents } from "@/lib/bundles";
 import { handleStripeEvent, type WebhookDeps } from "@/lib/webhook";
@@ -188,9 +188,12 @@ describe("parent ledger", () => {
     expect(goalPercent(500, 1000)).toBe(50);
     expect(migration).toContain("v_mode = 'when_received'");
     expect(migration).toContain("team_raised_cents");
-    const setting = parseRemittanceDeadline({ mode: "campaign_cutoff" });
-    expect(remittanceDeadlineDate(setting, "2026-11-30")).toBe("2026-11-30");
-    expect(remittanceDeadlineDate(parseRemittanceDeadline({ mode: "days_after_cutoff", days: 2 }), "2026-11-30")).toBe("2026-12-02");
+    expect(campaignCloseDate("2026-11-30")).toBe("2026-11-30");
+    expect(campaignCloseDate("2026-11-30T00:00:00Z")).toBe("2026-11-30");
+    expect(readFileSync("lib/pick-list.ts", "utf8")).not.toContain("remittance_deadline");
+    expect(readFileSync("app/admin/page.tsx", "utf8")).not.toContain("Remittance deadline");
+    expect(readFileSync("app/p/ledger/[parentToken]/page.tsx", "utf8")).toContain("campaign close date");
+    expect(readFileSync("app/admin/campaigns/[campaignId]/page.tsx", "utf8")).toContain("campaign close date");
   });
 
   it("10. short tokens fail, and the private board does not select supporter contacts", () => {

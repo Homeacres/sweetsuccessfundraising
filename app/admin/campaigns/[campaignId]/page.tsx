@@ -7,7 +7,7 @@ import { appUrl } from "@/lib/env";
 import { canAdminUndoCashReceived } from "@/lib/ledger-rules";
 import { formatUserDate } from "@/lib/dates";
 import { formatCad, formatTeamCad } from "@/lib/money";
-import { parseRemittanceDeadline, remittanceDeadlineDate } from "@/lib/remittance-deadline";
+import { campaignCloseDate } from "@/lib/remittance-deadline";
 import { supporterShopPath } from "@/lib/roster";
 import { supabaseAdmin } from "@/lib/supabase/admin";
 
@@ -182,25 +182,24 @@ export default async function CampaignAdminPage({
 
 async function LedgerAdmin({ campaignId, endDate }: { campaignId: string; endDate: string | null }) {
   const db = supabaseAdmin();
-  const [peopleRes, cashRes, remitRes, configRes] = await Promise.all([
+  const [peopleRes, cashRes, remitRes] = await Promise.all([
     db.from("campaign_participants").select("cp_id, player_first_name, player_last_name, share_token").eq("campaign_id", campaignId).order("registered_at"),
     db.from("orders").select("order_id, buyer_name, total_cad, payment_status, payment_method, cash_received_at, remittance_id").eq("campaign_id", campaignId).eq("payment_method", "cash"),
     db.from("parent_remittances").select("remittance_id, amount_cents, status, method").eq("campaign_id", campaignId).eq("status", "pending"),
-    db.from("platform_config").select("value").eq("key", "remittance_deadline").maybeSingle(),
   ]);
   const missing = [peopleRes.error, cashRes.error, remitRes.error].find((error) => error && /does not exist|schema cache|share_token|payment_method|parent_remittances/i.test(error.message));
   if (missing) {
     return <p className="muted">Parent ledger details appear after the parent ledger migration is applied.</p>;
   }
-  for (const result of [peopleRes, cashRes, remitRes, configRes]) {
+  for (const result of [peopleRes, cashRes, remitRes]) {
     if (result.error) throw result.error;
   }
-  const deadline = remittanceDeadlineDate(parseRemittanceDeadline(configRes.data?.value), endDate);
+  const deadline = campaignCloseDate(endDate);
   const origin = appUrl();
   return (
     <section className="panel no-print" style={{ margin: "16px 0" }}>
       <h2>Cash and shop links</h2>
-      <p className="muted">Cash must be remitted by {deadline ? formatUserDate(deadline) : "the order cut-off"} to be packed. Change the deadline on the campaigns page.</p>
+      <p className="muted">Orders must be fully paid by the campaign close date{deadline ? ` (${formatUserDate(deadline)})` : ""} or they are not processed.</p>
       <h3>Supporter links</h3>
       <ul>
         {(peopleRes.data ?? []).map((person) => (
