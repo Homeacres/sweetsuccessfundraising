@@ -7,6 +7,8 @@ import { OTHER_SPORT, SPORT_LIST_ERROR, type SportChoice } from "@/lib/apply-spo
 import { CASL_CONSENT_TEXT } from "@/lib/consent";
 import { type BagEstimate } from "@/lib/estimate";
 import { formatQuoteGoal, TEAM_KEEP_ABOUT } from "@/lib/quote-copy";
+import { resumeFoundNote } from "@/lib/resume-copy";
+import type { ResumeDraft } from "@/lib/resume";
 import { WAITLIST_CONTACT_EMAIL, WAITLIST_CONTACT_NAME, WAITLIST_CONTACT_SITE, WAITLIST_CONTACT_SITE_URL, WAITLIST_MAILING_ADDRESS, WAITLIST_RESULT_NOTE, postalFieldHint, waitlistHeadline } from "@/lib/waitlist-copy";
 
 const HEARD = [
@@ -121,13 +123,22 @@ function RequiredLabel({ htmlFor, children }: { htmlFor?: string; children: stri
   );
 }
 
-export function ApplyForm({ sports, sportsError }: { sports: SportChoice[]; sportsError: boolean }) {
+export function ApplyForm({
+  sports,
+  sportsError,
+  initialResume = null,
+}: {
+  sports: SportChoice[];
+  sportsError: boolean;
+  initialResume?: ResumeDraft | null;
+}) {
   const formRef = useRef<HTMLFormElement>(null);
   const alertRef = useRef<HTMLDivElement>(null);
-  const [consent, setConsent] = useState(false);
+  const [consent, setConsent] = useState(initialResume?.consent ?? false);
   const [company, setCompany] = useState("");
-  const [sport, setSport] = useState("");
-  const [sportOther, setSportOther] = useState("");
+  const [sport, setSport] = useState(initialResume?.sport ?? "");
+  const [sportOther, setSportOther] = useState(initialResume?.sportOther ?? "");
+  const [resumeNote, setResumeNote] = useState(false);
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [done, setDone] = useState<Done | null>(null);
@@ -135,15 +146,16 @@ export function ApplyForm({ sports, sportsError }: { sports: SportChoice[]; spor
   const [thanksName, setThanksName] = useState("");
   const [thanksEmail, setThanksEmail] = useState("");
   const [startUrl, setStartUrl] = useState<string | null>(null);
-  const [draft, setDraft] = useState<Draft | null>(null);
-  const [participants, setParticipants] = useState("");
-  const [goal, setGoal] = useState("");
-  const [estimateOpen, setEstimateOpen] = useState(false);
+  const [draft, setDraft] = useState<Draft | null>(initialResume);
+  const [participants, setParticipants] = useState(initialResume?.participants ?? "");
+  const [goal, setGoal] = useState(initialResume?.goal ?? "");
+  const [estimateOpen, setEstimateOpen] = useState(Boolean(initialResume?.participants || initialResume?.goal));
   const [usingLast, setUsingLast] = useState(false);
   const [formEpoch, setFormEpoch] = useState(0);
   const [awayCode, setAwayCode] = useState<string | null>(null);
 
   useEffect(() => {
+    if (initialResume) return;
     const saved = readSaved();
     if (saved) {
       setDraft(saved.draft);
@@ -213,6 +225,21 @@ export function ApplyForm({ sports, sportsError }: { sports: SportChoice[]; spor
       cancelAnimationFrame(second);
     };
   }, [awayCode]);
+
+  async function noticeResume(email: string) {
+    const trimmed = email.trim();
+    if (!trimmed.includes("@")) return;
+    setResumeNote(true);
+    try {
+      await fetch("/api/apply/resume", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ email: trimmed }),
+      });
+    } catch {
+      /* The note stays the same whether or not a letter went out. */
+    }
+  }
 
   async function onSubmit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -338,8 +365,47 @@ export function ApplyForm({ sports, sportsError }: { sports: SportChoice[]; spor
   if (done === "already") {
     return (
       <div className="card quote-card" id="apply">
-        <h2>We already have this quote</h2>
-        <p>This email already has a quote. Use Start my fundraiser in that email.</p>
+        <p id="resume-note">{resumeFoundNote()}</p>
+        <button
+          type="button"
+          className="btn btn-navy"
+          onClick={() => {
+            void noticeResume(thanksEmail);
+            setDone(null);
+            requestAnimationFrame(scrollToApply);
+          }}
+        >
+          Start my fundraiser
+        </button>
+        <p>
+          <button
+            type="button"
+            className="text-button"
+            onClick={() => {
+              setDraft((current) => ({
+                firstName: current?.firstName || thanksName,
+                lastName: current?.lastName || "",
+                email: "",
+                phone: current?.phone || "",
+                team: current?.team || "",
+                sport,
+                sportOther,
+                city: current?.city || "",
+                postal: current?.postal || "",
+                participants,
+                goal,
+                howHeard: current?.howHeard || "",
+                consent,
+              }));
+              setResumeNote(false);
+              setDone(null);
+              setFormEpoch((value) => value + 1);
+              requestAnimationFrame(scrollToApply);
+            }}
+          >
+            Not you? Use a different email.
+          </button>
+        </p>
       </div>
     );
   }
@@ -361,7 +427,17 @@ export function ApplyForm({ sports, sportsError }: { sports: SportChoice[]; spor
         </div>
       </div>
       <RequiredLabel htmlFor="email">Email</RequiredLabel>
-      <input id="email" name="email" type="email" autoComplete="email" required aria-required="true" defaultValue={draft?.email || ""} />
+      <input
+        id="email"
+        name="email"
+        type="email"
+        autoComplete="email"
+        required
+        aria-required="true"
+        defaultValue={draft?.email || ""}
+        onBlur={(event) => { void noticeResume(event.currentTarget.value); }}
+      />
+      {resumeNote ? <p className="fine" id="resume-note">{resumeFoundNote()}</p> : null}
       <label htmlFor="phone">Phone <span className="fine">(optional)</span></label>
       <input id="phone" name="phone" type="tel" autoComplete="tel" defaultValue={draft?.phone || ""} />
       <RequiredLabel htmlFor="team">Team, Association or Club name</RequiredLabel>

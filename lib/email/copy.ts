@@ -121,6 +121,13 @@ export function applicationApplicantEmail(input: {
   return { subject: mail.subject, html: mail.html, text: mail.text, headers: mail.headers };
 }
 
+export function resumeEstimateEmail(input: { firstName: string; url: string }): ApplyEmail {
+  const text = `[PLACEHOLDER — CORA]\n\nHi ${input.firstName},\n\nWe found your earlier estimate. This link works for 24 hours and can be used once:\n${input.url}\n\nThe Sweet Success Family`;
+  const html = `<p>[PLACEHOLDER — CORA]</p><p>Hi ${escapeHtml(input.firstName)},</p><p>We found your earlier estimate. This link works for 24 hours and can be used once:</p><p><a href="${escapeHtml(input.url)}">${escapeHtml(input.url)}</a></p><p>The Sweet Success Family</p>`;
+  const wrapped = shell("Pick up your estimate", html, text);
+  return { subject: "[PLACEHOLDER — CORA] Pick up your fundraiser estimate", ...wrapped };
+}
+
 export function outOfAreaAdminEmail(input: {
   firstName: string;
   lastName: string;

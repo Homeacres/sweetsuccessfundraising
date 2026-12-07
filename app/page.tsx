@@ -5,8 +5,11 @@ import { sportListUnavailable, type SportChoice } from "@/lib/apply-sport";
 import { listSports } from "@/lib/catalog";
 import { supabaseConfigured } from "@/lib/env";
 import { TEAM_KEEP_ABOUT } from "@/lib/quote-copy";
+import { openResume } from "@/lib/resume";
 
-export default async function HomePage() {
+export default async function HomePage({ searchParams }: { searchParams: Promise<{ resume?: string }> }) {
+  const { resume } = await searchParams;
+  const initialResume = resume ? await openResume(resume) : null;
   let sports: SportChoice[] = [];
   let sportsError = false;
   const configured = supabaseConfigured();
@@ -47,7 +50,7 @@ export default async function HomePage() {
           </div>
           <div>
             {!configured && <p className="lede">The application form needs the server environment before it can save.</p>}
-            <ApplyForm sports={sports} sportsError={sportsError} />
+            <ApplyForm sports={sports} sportsError={sportsError} initialResume={initialResume} />
           </div>
         </div>
       </section>

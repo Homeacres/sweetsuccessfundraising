@@ -6,7 +6,7 @@ import { applySportOptions, parseParticipantCount, resolveApplyEstimate, resolve
 import { bagEstimate, bagEstimateFromStoredCents, bagsEach, totalBagsForGoalCents, totalBagsForGoalDollars } from "@/lib/estimate";
 import { applicationApplicantEmail } from "@/lib/email/copy";
 import { dollarsToCents, formatTeamCad } from "@/lib/money";
-import { QUOTE_REUSE_MS, sameRecentQuote } from "@/lib/apply";
+import { QUOTE_REUSE_MS, repeatQuotesOpen, sameRecentQuote } from "@/lib/apply";
 import { formatQuoteGoal, onPageQuote, TEAM_KEEP_ABOUT } from "@/lib/quote-copy";
 
 const active = ["Hockey", "Soccer", "Other"];
@@ -168,6 +168,14 @@ describe("quote retry", () => {
     expect(sameRecentQuote(row, input, "Hockey", now)).toBe(true);
     expect(sameRecentQuote(row, { ...input, goalDollars: 3000 }, "Hockey", now)).toBe(false);
     expect(sameRecentQuote({ ...row, created_at: new Date(now - QUOTE_REUSE_MS - 1000).toISOString() }, input, "Hockey", now)).toBe(false);
+    expect(repeatQuotesOpen({ VERCEL_ENV: "preview" })).toBe(true);
+    expect(repeatQuotesOpen({ VERCEL_ENV: "production" })).toBe(false);
+    expect(repeatQuotesOpen({})).toBe(false);
+    const form = readFileSync("components/ApplyForm.tsx", "utf8");
+    expect(form).not.toContain("We already have this quote");
+    expect(form).not.toContain("Use Start my fundraiser in that email");
+    expect(form).toContain("Not you? Use a different email.");
+    expect(form).toContain("resumeFoundNote()");
   });
 });
 
