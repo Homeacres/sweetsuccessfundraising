@@ -344,7 +344,18 @@ th, td { text-align: left; padding: 8px 6px; border-bottom: 1px solid var(--line
   .sticky-pay { margin-left: 0; margin-right: 0; border-radius: 16px; position: static; }
 }
 
-#apply { scroll-margin-top: 84px; }
+#apply, #about { scroll-margin-top: 84px; }
+.about-us { max-width: 40rem; }
+.about-tagline { font-size: 18px; margin-top: 0; }
+.about-body { font-size: 18px; max-width: 38rem; }
+.about-signoff {
+  font-family: var(--display);
+  font-style: italic;
+  font-weight: 800;
+  font-size: 32px;
+  color: var(--gold-dark);
+  margin: 20px 0 0;
+}
 .estimate-optional { margin-top: 8px; }
 .estimate-optional h3 { font-size: 22px; margin: 12px 0 4px; }
 .text-button { background: none; border: 0; padding: 0; color: var(--navy); font-weight: 700; text-decoration: underline; cursor: pointer; }

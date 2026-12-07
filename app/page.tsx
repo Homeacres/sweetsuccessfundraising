@@ -4,6 +4,7 @@ import { berryPhoto, originalPhoto, sourPhoto } from "@/components/product-photo
 import { sportListUnavailable, type SportChoice } from "@/lib/apply-sport";
 import { listSports } from "@/lib/catalog";
 import { supabaseConfigured } from "@/lib/env";
+import { ABOUT_US } from "@/lib/about-copy";
 import { TEAM_KEEP_ABOUT } from "@/lib/quote-copy";
 import { openResume } from "@/lib/resume";
 
@@ -109,7 +110,7 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
         </div>
       </section>
 
-      <section className="section navy" id="about">
+      <section className="section navy" id="why">
         <div className="wrap">
           <p className="kicker" style={{ color: "#e8c85a" }}>Why groups choose us</p>
           <h2>Fundraising that's easy to run.</h2>
@@ -129,6 +130,15 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
           </div>
           <p style={{ marginTop: 28 }}>Bags are $12 (GST included), and your group keeps $5 on every bag. That's about 42% of every sale, and you can watch progress live.</p>
           <p style={{ marginTop: 16 }}><a className="btn btn-gold" href="#apply">Calculate your fundraiser</a></p>
+        </div>
+      </section>
+
+      <section className="section alt" id="about">
+        <div className="wrap about-us">
+          <h2>{ABOUT_US.heading}</h2>
+          <p className="sub about-tagline">{ABOUT_US.tagline}</p>
+          <p className="about-body">{ABOUT_US.body}</p>
+          <p className="about-signoff">{ABOUT_US.signOff}</p>
         </div>
       </section>
     </main>
