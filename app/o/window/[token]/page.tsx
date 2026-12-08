@@ -1,5 +1,5 @@
 import { AcceptWindow, ApprovedWindow, PickWindowForm } from "@/components/FlowScreens";
-import { appUrl, supabaseConfigured } from "@/lib/env";
+import { supabaseConfigured } from "@/lib/env";
 import { organizerActionSecret, signOrganizerAction, verifyOrganizerAction } from "@/lib/organizer-token";
 import { supabaseAdmin } from "@/lib/supabase/admin";
 
@@ -28,7 +28,7 @@ export default async function WindowPage({ params }: { params: Promise<{ token: 
     windows = (open ?? []).map((row) => ({ id: row.window_id, label: row.label }));
     const { data: campaign } = await db.from("campaigns").select("campaign_id").eq("organizer_id", parsed.organizerId).limit(1);
     if (data?.review_status === "approved" || (campaign ?? []).length > 0) {
-      const dashboardHref = secret ? `${appUrl()}/o/dashboard/${signOrganizerAction(parsed.organizerId, "dashboard", secret)}` : "/";
+      const dashboardHref = secret ? `/o/dashboard/${signOrganizerAction(parsed.organizerId, "dashboard", secret)}` : "/";
       return <ApprovedWindow team={team} windowLabel={offered} dashboardHref={dashboardHref} />;
     }
   }
