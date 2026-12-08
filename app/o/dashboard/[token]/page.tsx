@@ -2,7 +2,7 @@ import { TeamDashboardView } from "@/components/FlowScreens";
 import { todayInEdmonton, formatUserDate } from "@/lib/dates";
 import { appUrl, supabaseConfigured } from "@/lib/env";
 import { shopPhase } from "@/lib/launch";
-import { organizerActionSecret, verifyOrganizerAction } from "@/lib/organizer-token";
+import { organizerActionSecret, signOrganizerAction, verifyOrganizerAction } from "@/lib/organizer-token";
 import { supporterShopPath } from "@/lib/roster";
 import { loadStarLines } from "@/lib/flow-run";
 import { playerDisplayName } from "@/lib/names";
@@ -44,6 +44,7 @@ export default async function DashboardPage({ params }: { params: Promise<{ toke
         name: playerDisplayName(person.player_first_name, person.player_last_name, false),
         href: person.share_token ? `${appUrl()}${supporterShopPath(person.share_token)}` : "",
       }))}
+      customizeHref={secret ? `/o/customize/${signOrganizerAction(parsed.organizerId, "customize", secret)}` : undefined}
     />
   );
 }

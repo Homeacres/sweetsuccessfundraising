@@ -2,6 +2,7 @@
 
 import { useMemo, useRef, useState } from "react";
 import { FlavourBadge, type FlavourBand } from "@/components/FlavourBadge";
+import { TeamBadge } from "@/components/TeamBadge";
 import { ProductPhotoView } from "@/components/ProductPhoto";
 import type { ProductPhoto } from "@/components/product-photos";
 import { buyerContactError, type PaymentMethod } from "@/lib/buyer";
@@ -190,6 +191,7 @@ export function Shop(props: {
     <div className="page wrap">
       <p className="kicker">Team fundraiser</p>
       <h1>{props.campaignName}</h1>
+      {props.campaignName ? <TeamBadge name={props.campaignName} /> : null}
       {props.notice ? <div className="alert">{props.notice}</div> : null}
       <p className="sub">
         {props.orderTarget?.kind === "supporter"
@@ -269,7 +271,7 @@ export function Shop(props: {
               <p className="muted">{draftBags} of {openOffer.bagCount} standard bags</p>
               {props.products.filter((product) => !product.soldOut).map((product) => (
                 <div className="qty-line" key={product.productId}>
-                  <strong>{product.flavour === "original" ? "Original" : product.flavour === "berry" ? "Berry" : product.flavour === "sour" ? "Sour" : product.displayName || "Candy"}</strong>
+                  <strong>{candyTitle(product)}</strong>
                   <div className="stepper">
                     <button type="button" aria-label={`Fewer ${product.displayName || "candy"} in ${openOffer.label}`} onClick={() => setDraftPicks((current) => ({ ...current, [product.productId]: Math.max(0, (current[product.productId] ?? 0) - 1) }))}>−</button>
                     <span>{draftPicks[product.productId] ?? 0}</span>
@@ -301,7 +303,7 @@ export function Shop(props: {
               {product.flavour ? (
                 <FlavourBadge flavour={product.flavour} photo={product.soldOut ? null : product.photo} soldOut={product.soldOut} />
               ) : product.photo ? <ProductPhotoView photo={product.photo} /> : null}
-              <h3>{product.flavour === "original" ? "Original" : product.flavour === "berry" ? "Berry" : product.flavour === "sour" ? "Sour" : product.displayName}</h3>
+              <h3>{candyTitle(product)}</h3>
               {!product.soldOut && product.description ? <p className="muted">{product.description}</p> : null}
               {!product.soldOut && props.bags.map((bag) => {
                 const unit = unitPriceCents(props.tiers, bag.bagTypeId);
@@ -365,7 +367,7 @@ export function Shop(props: {
                   <div className="muted">
                     {bundle.picks.map((pick) => {
                       const product = props.products.find((item) => item.productId === pick.productId);
-                      return `${product?.displayName || "Candy"} × ${pick.qty}`;
+                      return `${product ? candyTitle(product) : "Candy"} × ${pick.qty}`;
                     }).join(", ")}
                     {" · "}{formatCad(bundleOffer.priceCents)}
                   </div>
@@ -381,7 +383,7 @@ export function Shop(props: {
                 <div className="cart-line" key={`${line.cpId}-${line.productId}-${line.bagTypeId}`}>
                   <div>
                     <strong>{player?.name}</strong>
-                    <div className="muted">{cartCandyLine(product?.displayName ?? null, bag?.name ?? "Bag", line.qty, line.fromMixPack)}</div>
+                    <div className="muted">{cartCandyLine(product ? candyTitle(product) : null, bag?.name ?? "Bag", line.qty, line.fromMixPack)}</div>
                   </div>
                   <button className="btn btn-ghost" type="button" onClick={() => setLines((current) => current.filter((item) => item !== line))}>Remove</button>
                 </div>
@@ -434,4 +436,13 @@ export function Shop(props: {
       </div>
     </div>
   );
+}
+
+function candyTitle(product: { displayName: string | null; flavour?: FlavourBand | null }): string {
+  const named = product.displayName?.trim();
+  if (named) return named;
+  if (product.flavour === "original") return "Original";
+  if (product.flavour === "berry") return "Berry";
+  if (product.flavour === "sour") return "Sour";
+  return "Candy";
 }

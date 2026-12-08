@@ -3,6 +3,7 @@ import { shopBundles, shopCatalog } from "@/lib/catalog";
 import { supabaseConfigured } from "@/lib/env";
 import { isUnguessableToken, supporterIdentity } from "@/lib/ledger-rules";
 import { orderSupporterChoices, supporterPlayerLabels } from "@/lib/supporter-choice";
+import { withCustomerCandyNames } from "@/lib/team-labels";
 import { supabaseAdmin } from "@/lib/supabase/admin";
 
 export const dynamic = "force-dynamic";
@@ -45,7 +46,7 @@ export default async function ShareShopPage({
     }))),
     shop.cp_id,
   );
-  const { data: campaign } = await db.from("campaigns").select("sport").eq("campaign_id", shop.campaign_id).maybeSingle();
+  const { data: campaign } = await db.from("campaigns").select("sport, product_names").eq("campaign_id", shop.campaign_id).maybeSingle();
   const [catalog, bundles] = await Promise.all([shopCatalog(campaign?.sport || ""), shopBundles()]);
   const notice = query.placed === "cash" ? "Cash order saved. Pay the parent, and they will mark it received." : null;
 
@@ -59,7 +60,7 @@ export default async function ShareShopPage({
       endDate={shop.end_date ?? null}
       players={teammates.map((person) => ({ cpId: person.id, name: person.label, firstName: person.firstName }))}
       initialCpId={shop.cp_id}
-      products={catalog.products}
+      products={withCustomerCandyNames(catalog.products, campaign?.product_names)}
       bags={catalog.bags.map((bag) => ({
         bagTypeId: bag.bagTypeId,
         code: bag.code,

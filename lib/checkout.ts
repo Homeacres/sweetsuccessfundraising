@@ -1,6 +1,6 @@
 import { buyerContactError, isNorthAmericanPhone, type PaymentMethod } from "@/lib/buyer";
 import { bundlePickError, type BundlePick } from "@/lib/bundles";
-import { flavourSoldOut } from "@/components/product-photos";
+import { flavourForSort, flavourSoldOut } from "@/components/product-photos";
 import { pilotCheckoutRejection, shopBundles } from "@/lib/catalog";
 import { splitBundleCents } from "@/lib/bundles";
 import { todayInEdmonton } from "@/lib/dates";
@@ -13,7 +13,8 @@ import { getStripe } from "@/lib/stripe";
 import { supabaseAdmin } from "@/lib/supabase/admin";
 import { normalizeCartLines, type IncomingLine } from "@/lib/cart";
 import { CartPricingError } from "@/lib/pricing";
-import { sportThemedName, stripeFlavourLines } from "@/lib/public-names";
+import { stripeFlavourLines } from "@/lib/public-names";
+import { customerCandyName } from "@/lib/team-labels";
 import { cleanText, isEmail } from "@/lib/text";
 
 export type CheckoutResult = { ok: true; url: string } | { ok: false; error: string; status: number };
@@ -398,17 +399,10 @@ async function finishOrder(input: {
   if (!familyId) return { ok: false, error: "One of those participants is not on this team.", status: 400 };
 
   const nameByProduct = new Map<string, string>();
-  const { data: campaignRow } = await db.from("campaigns").select("sport").eq("campaign_id", campaign.campaign_id).maybeSingle();
-  const { data: sport } = campaignRow?.sport
-    ? await db.from("sports").select("sport_id").eq("sport_name", campaignRow.sport).maybeSingle()
-    : { data: null };
-  if (sport?.sport_id) {
-    const { data: names } = await db
-      .from("sport_product_names")
-      .select("product_id, display_name")
-      .eq("sport_id", sport.sport_id)
-      .in("product_id", productIds);
-    for (const name of names ?? []) nameByProduct.set(name.product_id, name.display_name);
+  const { data: campaignRow } = await db.from("campaigns").select("product_names").eq("campaign_id", campaign.campaign_id).maybeSingle();
+  const { data: productRows } = await db.from("products").select("product_id, sort_order").in("product_id", productIds);
+  for (const product of productRows ?? []) {
+    nameByProduct.set(product.product_id, customerCandyName(campaignRow?.product_names, product.product_id, flavourForSort(product.sort_order)));
   }
 
   const snapshot = [...rows]
@@ -424,7 +418,7 @@ async function finishOrder(input: {
       from_mix_pack: row.from_mix_pack,
       bundle_offer_id: row.bundle_offer_id,
       bundle_label: row.bundle_label,
-      display_name: sportThemedName(nameByProduct.get(row.product_id)),
+      display_name: nameByProduct.get(row.product_id) ?? "Freeze-dried candy",
     }));
 
   const { data: order, error: orderError } = await db

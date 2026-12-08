@@ -7,6 +7,7 @@ import { countsOnLeaderboard, isUnguessableToken, leaderboardCashMode } from "@/
 import { formatCad } from "@/lib/money";
 import { campaignCloseDate } from "@/lib/remittance-deadline";
 import { supporterShopPath } from "@/lib/roster";
+import { withCustomerCandyNames } from "@/lib/team-labels";
 import { supabaseAdmin } from "@/lib/supabase/admin";
 
 export const dynamic = "force-dynamic";
@@ -70,7 +71,7 @@ export default async function LedgerPage({
   const [familyRes, shareRes, campaignRes, configRes] = await Promise.all([
     db.from("families").select("parent_first_name, parent_last_name").eq("family_id", ledger.family_id).maybeSingle(),
     db.from("campaign_participants").select("share_token").eq("cp_id", ledger.cp_id).maybeSingle(),
-    db.from("campaigns").select("campaign_name, sport, status, start_date, end_date").eq("campaign_id", ledger.campaign_id).maybeSingle(),
+    db.from("campaigns").select("campaign_name, sport, status, start_date, end_date, product_names").eq("campaign_id", ledger.campaign_id).maybeSingle(),
     db.from("platform_config").select("value").eq("key", "leaderboard_cash_counting").maybeSingle(),
   ]);
   const parentName = `${familyRes.data?.parent_first_name || ""} ${familyRes.data?.parent_last_name || ""}`.trim() || "Parent";
@@ -188,7 +189,7 @@ export default async function LedgerPage({
             endDate={campaign.end_date}
             players={[{ cpId: "parent-order", name: ledger.player_first_name }]}
             initialCpId="parent-order"
-            products={catalog.products}
+            products={withCustomerCandyNames(catalog.products, campaign?.product_names)}
             bags={catalog.bags.map((bag) => ({
               bagTypeId: bag.bagTypeId,
               code: bag.code,

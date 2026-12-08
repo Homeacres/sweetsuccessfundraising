@@ -43,12 +43,14 @@ export default async function RosterPage({ params }: { params: Promise<{ token: 
     .eq("campaign_id", campaign.campaign_id)
     .order("registered_at");
   const origin = appUrl();
-  const dashboard = `${origin}/o/dashboard/${signOrganizerAction(parsed.organizerId, "dashboard", secret || "")}`;
+  const dashboard = `/o/dashboard/${signOrganizerAction(parsed.organizerId, "dashboard", secret || "")}`;
+  const customize = `/o/customize/${signOrganizerAction(parsed.organizerId, "customize", secret || "")}`;
 
   return (
     <main className="page wrap">
       <h1>Participant links</h1>
       <p className="sub">{campaign.campaign_name}. Parents add their own participants. Each child gets a link to share.</p>
+      <p><a className="btn btn-navy" href={customize}>Name your candy first</a></p>
       <p><a href={dashboard}>Open your team dashboard</a></p>
       <div className="panel">
         {(people ?? []).length === 0 && <p>No participants yet.</p>}

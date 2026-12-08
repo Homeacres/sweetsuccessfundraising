@@ -66,8 +66,15 @@ function revokeLocked(files: LockedFiles | null) {
   }
 }
 
-export function BadgeBuilder() {
-  const [design, setDesign] = useState<BadgeSet>(EMPTY_DESIGN);
+export function BadgeBuilder({ startingNames }: { startingNames?: Partial<Record<FlavourId, string>> } = {}) {
+  const [design, setDesign] = useState<BadgeSet>(() => ({
+    ...EMPTY_DESIGN,
+    names: {
+      original: startingNames?.original ?? "",
+      berry: startingNames?.berry ?? "",
+      sour: startingNames?.sour ?? "",
+    },
+  }));
   const [focus, setFocus] = useState<FlavourId>("original");
   const [rights, setRights] = useState(false);
   const [logoChoice, setLogoChoice] = useState<LogoChoice>("upload");

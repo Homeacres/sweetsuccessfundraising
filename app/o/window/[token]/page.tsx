@@ -29,7 +29,8 @@ export default async function WindowPage({ params }: { params: Promise<{ token: 
     const { data: campaign } = await db.from("campaigns").select("campaign_id").eq("organizer_id", parsed.organizerId).limit(1);
     if (data?.review_status === "approved" || (campaign ?? []).length > 0) {
       const dashboardHref = secret ? `/o/dashboard/${signOrganizerAction(parsed.organizerId, "dashboard", secret)}` : "/";
-      return <ApprovedWindow team={team} windowLabel={offered} dashboardHref={dashboardHref} />;
+      const customizeHref = secret ? `/o/customize/${signOrganizerAction(parsed.organizerId, "customize", secret)}` : "/";
+      return <ApprovedWindow team={team} windowLabel={offered} customizeHref={customizeHref} dashboardHref={dashboardHref} />;
     }
   }
   if (accept) return <AcceptWindow team={team} windowLabel={offered} token={token} />;

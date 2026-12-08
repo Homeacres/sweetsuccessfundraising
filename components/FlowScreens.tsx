@@ -27,6 +27,7 @@ export function StartRequestForm(props: {
   windows: WindowChoice[];
   token: string;
   already?: boolean;
+  customizeHref?: string;
 }) {
   const details = props.details;
   if (props.already) {
@@ -36,6 +37,7 @@ export function StartRequestForm(props: {
         <div className="card" style={{ maxWidth: 640 }}>
           <h1>{copy.heading}</h1>
           <p>{copy.body}</p>
+          {props.customizeHref ? <p><a className="btn btn-navy" href={props.customizeHref}>Name your candy</a></p> : null}
         </div>
       </main>
     );
@@ -91,13 +93,15 @@ export function AcceptWindow(props: { team: string; windowLabel: string; token: 
   );
 }
 
-export function ApprovedWindow(props: { team: string; windowLabel: string; dashboardHref: string }) {
+export function ApprovedWindow(props: { team: string; windowLabel: string; customizeHref: string; dashboardHref: string }) {
   return (
     <main className="page wrap">
       <div className="card" style={{ maxWidth: 560 }}>
         <h1>{props.team} is approved</h1>
         <p>Your fundraiser is confirmed for {props.windowLabel}. Nothing goes on sale before your start date.</p>
-        <p><a className="btn btn-navy" href={props.dashboardHref}>Open your team dashboard</a></p>
+        <p>Next, name the candy and make the team badge. Then share participant links.</p>
+        <p><a className="btn btn-navy" href={props.customizeHref}>Name your candy</a></p>
+        <p><a href={props.dashboardHref}>Open your team dashboard</a></p>
       </div>
     </main>
   );
@@ -159,6 +163,7 @@ export function TeamDashboardView(props: {
   periodStars: string[];
   overallStars: string[];
   roster: { name: string; href: string }[];
+  customizeHref?: string;
 }) {
   const period = starSellerLine("Star sellers since our last update", props.periodStars);
   const overall = starSellerLine("Top sellers so far", props.overallStars);
@@ -173,6 +178,7 @@ export function TeamDashboardView(props: {
     <main className="page wrap">
       <p className="kicker">Team dashboard</p>
       <h1>{props.team}</h1>
+      {props.customizeHref ? <p><a className="btn btn-navy" href={props.customizeHref}>Name your candy and badge</a></p> : null}
       <p>{props.startLabel} to {props.endLabel}</p>
       <p>{props.phase === "open" || props.phase === "after" ? props.progress : "Selling has not started."}</p>
       <ul className="prices">
