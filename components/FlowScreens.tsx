@@ -1,5 +1,6 @@
 import { ConfirmRequestForm } from "@/components/ConfirmRequestForm";
 import { CopyLink } from "@/components/CopyLink";
+import { ParticipantNameFields } from "@/components/ParticipantNameFields";
 import { confirmSuccessCopy } from "@/lib/confirm-copy";
 import { LEADERBOARD_OPT_IN_LABEL, requestTurnaroundText } from "@/lib/launch";
 import { starSellerLine } from "@/lib/standings";
@@ -107,16 +108,14 @@ export const PARENT_OPT_IN_LABEL = LEADERBOARD_OPT_IN_LABEL;
 export function ParentSignupDone(props: {
   team: string;
   links: { name: string; href: string }[];
-  addHref: string;
 }) {
   return (
     <main className="page wrap">
       <h1>You're signed up</h1>
-      <p className="sub">{props.team}. Share each participant's link.</p>
+      <p className="sub">{props.team}. Share this participant's link.</p>
       {props.links.map((item) => (
         <CopyLink key={item.href} label={item.name} href={item.href} />
       ))}
-      <p className="fine"><a href={props.addHref}>Add another child</a></p>
     </main>
   );
 }
@@ -125,7 +124,7 @@ export function ParentSignupForm(props: { team: string; token: string }) {
   return (
     <main className="page wrap">
       <h1>Sign up your participant</h1>
-      <p className="sub">{props.team}. One parent can add more than one child.</p>
+      <p className="sub">{props.team}. Register one participant.</p>
       <form method="post" action="/api/p/join" className="panel">
         <input type="hidden" name="token" value={props.token} />
         <label htmlFor="parentFirst">Your first name</label>
@@ -136,14 +135,7 @@ export function ParentSignupForm(props: { team: string; token: string }) {
         <input id="email" name="email" type="email" required />
         <label htmlFor="phone">Phone <span className="fine">(optional)</span></label>
         <input id="phone" name="phone" type="tel" />
-        <label htmlFor="childFirst">Child first name</label>
-        <input id="childFirst" name="childFirst" required />
-        <label htmlFor="childLast">Child last initial</label>
-        <input id="childLast" name="childLast" required maxLength={20} />
-        <label htmlFor="child2First">Another child first name <span className="fine">(optional)</span></label>
-        <input id="child2First" name="child2First" />
-        <label htmlFor="child2Last">Another child last initial</label>
-        <input id="child2Last" name="child2Last" maxLength={20} />
+        <ParticipantNameFields />
         <label className="check">
           <input type="checkbox" name="leaderboard" />
           <span>{PARENT_OPT_IN_LABEL}</span>

@@ -35,11 +35,7 @@ export default async function JoinPage({ params, searchParams }: { params: Promi
   const adding = query.add === "1";
   if (done && !adding) {
     return (
-      <ParentSignupDone
-        team={team}
-        links={links}
-        addHref={`/p/join/${token}?done=1&add=1`}
-      />
+      <ParentSignupDone team={team} links={links} />
     );
   }
   return (

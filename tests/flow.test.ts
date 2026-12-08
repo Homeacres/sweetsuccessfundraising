@@ -150,8 +150,15 @@ describe("public sign-up token", () => {
     expect(readFileSync("components/FlowScreens.tsx", "utf8")).not.toContain("is not on sale yet");
     expect(readFileSync("components/FlowScreens.tsx", "utf8")).toContain("Not right now");
     expect(readFileSync("app/o/start/[token]/page.tsx", "utf8")).toContain("first_name");
-    expect(readFileSync("components/FlowScreens.tsx", "utf8")).toContain("Add another child");
-    expect(join).toContain("done=1&add=1");
+    const signupForm = readFileSync("components/FlowScreens.tsx", "utf8");
+    const names = readFileSync("components/ParticipantNameFields.tsx", "utf8");
+    expect(signupForm).not.toMatch(/\b(child|children|kid|kids)\b/i);
+    expect(names).toContain("Same as parent");
+    expect(names).toContain("Participant first name");
+    expect(names).toContain("Participant last initial");
+    expect(names).not.toMatch(/\b(child|children|kid|kids)\b/i);
+    expect(readFileSync("app/api/p/join/route.ts", "utf8")).not.toContain("child2First");
+    expect(join).not.toContain("done=1&add=1");
     expect(readFileSync("supabase/migrations/20261109140000_leaderboard_opt_in.sql", "utf8")).toContain("leaderboard_opt_in boolean not null default false");
     const request = requestReceivedEmail({
       firstName: "Pat",
