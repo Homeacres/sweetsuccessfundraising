@@ -5,7 +5,7 @@ import { useEffect, useState } from "react";
 function parentName(): { first: string; last: string } {
   const first = (document.getElementById("parentFirst") as HTMLInputElement | null)?.value ?? "";
   const last = (document.getElementById("parentLast") as HTMLInputElement | null)?.value ?? "";
-  return { first: first.slice(0, 40), last: last.trim().slice(0, 1) };
+  return { first: first.slice(0, 40), last: last.trim().slice(0, 80) };
 }
 
 /** Copies the parent name into the participant fields while the box is ticked. */
@@ -61,12 +61,12 @@ export function ParticipantNameFields() {
         className={same ? "participant-locked" : undefined}
         onChange={(event) => setFirst(event.target.value)}
       />
-      <label htmlFor="childLast">Participant last initial</label>
+      <label htmlFor="childLast">Participant last name</label>
       <input
         id="childLast"
         name="childLast"
         required
-        maxLength={20}
+        maxLength={80}
         value={last}
         readOnly={same}
         className={same ? "participant-locked" : undefined}

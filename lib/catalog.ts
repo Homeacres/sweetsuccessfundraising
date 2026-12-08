@@ -1,8 +1,9 @@
 import { flavourForSort, flavourSoldOut, productPhotoForSort, type FlavourBand, type ProductPhoto } from "@/components/product-photos";
+import { playerDisplayName } from "@/lib/names";
 
 /** Pilot sells single standard bags. Premium stays in the database and is filtered here. */
 export const PILOT_BAG_CODES = ["standard"] as const;
-export const PILOT_BUNDLES_ENABLED = false;
+export const PILOT_BUNDLES_ENABLED = true;
 
 export function pilotSellableBag(code: string): boolean {
   return (PILOT_BAG_CODES as readonly string[]).includes(code);
@@ -135,12 +136,17 @@ export type PickerPlayer = {
 
 export async function playersForSlug(teamSlug: string): Promise<PickerPlayer[]> {
   const { data, error } = await supabaseAdmin()
-    .from("v_campaign_player_picker")
-    .select("cp_id, player_slug, display_name, registered_at")
-    .eq("team_slug", teamSlug)
+    .from("campaign_participants")
+    .select("cp_id, player_slug, player_first_name, player_last_name, registered_at, campaigns!inner(team_slug)")
+    .eq("campaigns.team_slug", teamSlug)
     .order("registered_at");
   if (error) throw error;
-  return data ?? [];
+  return (data ?? []).map((row) => ({
+    cp_id: row.cp_id,
+    player_slug: row.player_slug,
+    display_name: playerDisplayName(row.player_first_name, row.player_last_name, false),
+    registered_at: row.registered_at,
+  }));
 }
 
 export type ShopProduct = PublicProduct & { photo: ProductPhoto | null; soldOut: boolean; flavour: FlavourBand | null };

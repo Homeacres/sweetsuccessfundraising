@@ -124,7 +124,7 @@ export function ParentSignupForm(props: { team: string; token: string }) {
   return (
     <main className="page wrap">
       <h1>Sign up your participant</h1>
-      <p className="sub">{props.team}. Register one participant.</p>
+      <p className="sub">Register one participant for {props.team}.</p>
       <form method="post" action="/api/p/join" className="panel">
         <input type="hidden" name="token" value={props.token} />
         <label htmlFor="parentFirst">Your first name</label>

@@ -41,7 +41,7 @@ export default async function DashboardPage({ params }: { params: Promise<{ toke
       periodStars={stars.period}
       overallStars={stars.overall}
       roster={(people ?? []).map((person) => ({
-        name: playerDisplayName(person.player_first_name, person.player_last_name, true),
+        name: playerDisplayName(person.player_first_name, person.player_last_name, false),
         href: person.share_token ? `${appUrl()}${supporterShopPath(person.share_token)}` : "",
       }))}
     />

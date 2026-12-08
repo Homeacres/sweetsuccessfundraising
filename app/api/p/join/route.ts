@@ -1,6 +1,11 @@
 import { redirect } from "next/navigation";
+import { supporterLinkEmail } from "@/lib/email/copy";
+import { replyToAddress } from "@/lib/email/reply-to";
+import { declineSendEnv } from "@/lib/decline-application";
+import { sendEmail } from "@/lib/email/send";
+import { appUrl } from "@/lib/env";
 import { organizerActionSecret, verifyOrganizerAction } from "@/lib/organizer-token";
-import { participantSlug } from "@/lib/roster";
+import { participantSlug, supporterShopPath } from "@/lib/roster";
 import { supabaseAdmin } from "@/lib/supabase/admin";
 
 export const dynamic = "force-dynamic";
@@ -19,7 +24,7 @@ export async function POST(request: Request) {
   const optedIn = form.get("leaderboard") === "on";
   const participant = {
     first: String(form.get("childFirst") || "").trim().slice(0, 40),
-    last: String(form.get("childLast") || "").trim().slice(0, 1),
+    last: String(form.get("childLast") || "").trim().slice(0, 80),
   };
   if (!email || !parentFirst || !parentLast || !participant.first || !participant.last) redirect(`/p/join/${token}`);
 
@@ -47,14 +52,59 @@ export async function POST(request: Request) {
   const { data: existing } = await db.from("campaign_participants").select("player_slug").eq("campaign_id", campaignId);
   const taken = (existing ?? []).map((row) => row.player_slug);
   const slug = participantSlug(participant.first, participant.last, taken);
-  await db.from("campaign_participants").insert({
+  const { data: inserted } = await db.from("campaign_participants").insert({
     campaign_id: campaignId,
     family_id: familyId,
     player_first_name: participant.first,
     player_last_name: participant.last,
     player_slug: slug,
-    hide_last_name: true,
+    hide_last_name: false,
     leaderboard_opt_in: optedIn,
-  });
+  }).select("share_token").single();
+  if (inserted?.share_token) {
+    try {
+      await sendSupporterLink({
+        to: email,
+        parentFirst,
+        participantName: `${participant.first} ${participant.last}`.trim(),
+        url: `${appUrl()}${supporterShopPath(inserted.share_token)}`,
+      });
+    } catch (error) {
+      console.error("supporter link email failed", error instanceof Error ? error.message : "error");
+    }
+  }
   redirect(`/p/join/${token}?done=1`);
+}
+
+/** Skip the letter when mail is not configured. A send failure must not undo the sign-up. */
+async function sendSupporterLink(input: { to: string; parentFirst: string; participantName: string; url: string }): Promise<void> {
+  if (!process.env.RESEND_API_KEY?.trim() || !process.env.RESEND_FROM?.trim()) {
+    console.error("supporter link email skipped: mail is not configured");
+    return;
+  }
+  const env = declineSendEnv(process.env);
+  if (env.VERCEL_ENV === "preview" && env.EMAIL_TEST_RECIPIENT?.trim().toLowerCase() !== "delivered@resend.dev") {
+    console.error("supporter link email skipped: preview mail is not configured");
+    return;
+  }
+  const message = supporterLinkEmail({
+    firstName: input.parentFirst,
+    participantName: input.participantName,
+    url: input.url,
+    replyTo: replyToAddress(process.env),
+  });
+  const previous = {
+    EMAIL_TEST_RECIPIENT: process.env.EMAIL_TEST_RECIPIENT,
+    VERCEL_ENV: process.env.VERCEL_ENV,
+  };
+  process.env.EMAIL_TEST_RECIPIENT = env.EMAIL_TEST_RECIPIENT;
+  process.env.VERCEL_ENV = env.VERCEL_ENV;
+  try {
+    await sendEmail({ to: input.to, ...message });
+  } finally {
+    if (previous.EMAIL_TEST_RECIPIENT === undefined) delete process.env.EMAIL_TEST_RECIPIENT;
+    else process.env.EMAIL_TEST_RECIPIENT = previous.EMAIL_TEST_RECIPIENT;
+    if (previous.VERCEL_ENV === undefined) delete process.env.VERCEL_ENV;
+    else process.env.VERCEL_ENV = previous.VERCEL_ENV;
+  }
 }

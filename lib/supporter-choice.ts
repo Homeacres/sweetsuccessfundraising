@@ -12,10 +12,7 @@ export type SupporterChoice = {
   firstName: string;
 };
 
-/**
- * First name only. A last initial is added only when two people on the team
- * share a first name, so the buyer can tell them apart.
- */
+/** Full names, so a supporter can tell participants apart. */
 export function supporterPlayerLabels(people: RosterPlayer[]): SupporterChoice[] {
   return people
     .map((person) => {
@@ -23,7 +20,7 @@ export function supporterPlayerLabels(people: RosterPlayer[]): SupporterChoice[]
       return {
         id: person.id,
         firstName: first,
-        label: playerDisplayName(person.first, person.last, true),
+        label: playerDisplayName(person.first, person.last, false),
       };
     })
     .sort((a, b) => a.label.localeCompare(b.label) || a.id.localeCompare(b.id));

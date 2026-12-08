@@ -26,7 +26,7 @@ export default async function JoinPage({ params, searchParams }: { params: Promi
     if (query.done && row?.team_slug) {
       const { data: people } = await db.from("campaign_participants").select("player_first_name, player_last_name, share_token").eq("campaign_id", row.campaign_id);
       links = (people ?? []).flatMap((person) => person.share_token ? [{
-        name: playerDisplayName(person.player_first_name, person.player_last_name, true),
+        name: playerDisplayName(person.player_first_name, person.player_last_name, false),
         href: `${appUrl()}${supporterShopPath(person.share_token)}`,
       }] : []);
     }

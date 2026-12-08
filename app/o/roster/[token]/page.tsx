@@ -55,7 +55,7 @@ export default async function RosterPage({ params }: { params: Promise<{ token: 
         {(people ?? []).filter((person) => person.share_token).map((person) => (
           <CopyLink
             key={person.share_token}
-            label={playerDisplayName(person.player_first_name, person.player_last_name, true)}
+            label={playerDisplayName(person.player_first_name, person.player_last_name, false)}
             href={`${origin}${supporterShopPath(person.share_token)}`}
           />
         ))}

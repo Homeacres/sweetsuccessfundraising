@@ -72,7 +72,6 @@ export function Shop(props: {
   const [buyerEmail, setBuyerEmail] = useState("");
   const [buyerPhone, setBuyerPhone] = useState("");
   const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>(props.orderTarget?.kind === "parent" ? "cash" : "card");
-  const [playersOpen, setPlayersOpen] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
   const canOrder = props.status === "active" && props.players.length > 0;
@@ -103,7 +102,6 @@ export function Shop(props: {
     setPlayerId(cpId);
     setLines((current) => current.map((line) => ({ ...line, cpId })));
     setBundle((current) => (current ? { ...current, cpId } : null));
-    setPlayersOpen(false);
   }
 
   function choosePlayer(cpId: string) {
@@ -195,7 +193,7 @@ export function Shop(props: {
       {props.notice ? <div className="alert">{props.notice}</div> : null}
       <p className="sub">
         {props.orderTarget?.kind === "supporter"
-          ? `This order supports ${supportedFirstName}. Candy is delivered in bulk to the organizer — no shipping address. `
+          ? `This order supports ${selectedPlayer?.name || supportedFirstName}. Candy is delivered in bulk to the organizer — no shipping address. `
           : props.orderTarget?.kind === "parent"
             ? "Enter a cash or paper order for this participant. "
             : "Pay online. Candy is delivered in bulk to the organizer — no shipping address. "}
@@ -211,22 +209,26 @@ export function Shop(props: {
 
       {props.orderTarget?.kind === "supporter" ? (
         <div className="support-switch">
-          <div className="support-current">
-            <p>Your player: {selectedPlayer?.name || supportedFirstName}</p>
-            <button type="button" aria-expanded={playersOpen} aria-controls="support-players" onClick={() => setPlayersOpen((open) => !open)}>
-              Change player
-            </button>
-          </div>
-          {playersOpen ? (
-            <ul id="support-players" role="listbox" aria-label="Players on this team">
-              {props.players.map((player) => (
-                <li key={player.cpId}>
-                  <button type="button" role="option" aria-selected={player.cpId === playerId} onClick={() => selectSupporter(player.cpId)}>
-                    {player.name}
-                  </button>
-                </li>
-              ))}
-            </ul>
+          <h2>You're supporting {selectedPlayer?.name || supportedFirstName}</h2>
+          {props.players.filter((player) => player.cpId !== playerId).length > 0 ? (
+            <>
+              <label htmlFor="support-switch">Support a different participant</label>
+              <select
+                id="support-switch"
+                value=""
+                onChange={(event) => {
+                  if (event.target.value) selectSupporter(event.target.value);
+                }}
+              >
+                <option value="">Choose another participant</option>
+                {[...props.players]
+                  .filter((player) => player.cpId !== playerId)
+                  .sort((a, b) => a.name.localeCompare(b.name))
+                  .map((player) => (
+                    <option key={player.cpId} value={player.cpId}>{player.name}</option>
+                  ))}
+              </select>
+            </>
           ) : null}
         </div>
       ) : props.orderTarget ? (
@@ -254,7 +256,7 @@ export function Shop(props: {
                 <h3>{offer.label}</h3>
                 {offer.isTest ? <p className="fine">TEST pricing</p> : null}
                 <p>{bagCount(offer.bagCount)} · {formatCad(offer.priceCents)}</p>
-                <p className="muted">pick any {offer.bagCount} standard bags</p>
+                <p className="muted">Choose {offer.bagCount} bags from flavours that are still for sale.</p>
                 <button className="btn btn-navy" type="button" disabled={!canOrder || !playerId} onClick={() => { setOpenOfferId(offer.offerId); setDraftPicks({}); }}>
                   Choose bags
                 </button>
@@ -267,7 +269,7 @@ export function Shop(props: {
               <p className="muted">{draftBags} of {openOffer.bagCount} standard bags</p>
               {props.products.filter((product) => !product.soldOut).map((product) => (
                 <div className="qty-line" key={product.productId}>
-                  <strong>{product.displayName || "Candy"}</strong>
+                  <strong>{product.flavour === "original" ? "Original" : product.flavour === "berry" ? "Berry" : product.flavour === "sour" ? "Sour" : product.displayName || "Candy"}</strong>
                   <div className="stepper">
                     <button type="button" aria-label={`Fewer ${product.displayName || "candy"} in ${openOffer.label}`} onClick={() => setDraftPicks((current) => ({ ...current, [product.productId]: Math.max(0, (current[product.productId] ?? 0) - 1) }))}>−</button>
                     <span>{draftPicks[product.productId] ?? 0}</span>
@@ -299,7 +301,7 @@ export function Shop(props: {
               {product.flavour ? (
                 <FlavourBadge flavour={product.flavour} photo={product.soldOut ? null : product.photo} soldOut={product.soldOut} />
               ) : product.photo ? <ProductPhotoView photo={product.photo} /> : null}
-              {product.displayName ? <h3>{product.displayName}</h3> : null}
+              <h3>{product.flavour === "original" ? "Original" : product.flavour === "berry" ? "Berry" : product.flavour === "sour" ? "Sour" : product.displayName}</h3>
               {!product.soldOut && product.description ? <p className="muted">{product.description}</p> : null}
               {!product.soldOut && props.bags.map((bag) => {
                 const unit = unitPriceCents(props.tiers, bag.bagTypeId);
