@@ -227,10 +227,13 @@ describe("customer-facing product names", () => {
     expect(productPhotoForSort(null)).toBeNull();
     expect(descriptiveBrandHits(productPhotoForSort(1)!.alt)).toEqual([]);
     const page = readFileSync("app/page.tsx", "utf8");
-    expect(page).toContain("Sold out");
+    const badge = readFileSync("components/FlavourBadge.tsx", "utf8");
+    expect(page).toContain("FlavourBadge");
+    expect(badge).toContain("Sold out");
     expect(page).toContain("No upfront cost. Fundraisers start at 100 bags.");
     expect(page).not.toContain("stand-in picture");
     expect(page).not.toContain("Placeholder for");
-    expect(readFileSync("components/Shop.tsx", "utf8")).toContain("Sold out");
+    expect(readFileSync("components/Shop.tsx", "utf8")).toContain("FlavourBadge");
+    expect(readFileSync("app/globals.css", "utf8")).toContain("object-fit: cover");
   });
 });

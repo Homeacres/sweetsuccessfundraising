@@ -1,5 +1,5 @@
 import { ApplyForm } from "@/components/ApplyForm";
-import { ProductPhotoView } from "@/components/ProductPhoto";
+import { FlavourBadge } from "@/components/FlavourBadge";
 import { originalPhoto } from "@/components/product-photos";
 import { resumeEmailsEnabled } from "@/lib/resume-copy";
 import { sportListUnavailable, type SportChoice } from "@/lib/apply-sport";
@@ -91,17 +91,17 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
           <p className="sub">Three flavours, sold by the bag. Original, Berry, and Sour.</p>
           <div className="grid-3" style={{ marginTop: 28 }}>
             <article className="panel">
-              <ProductPhotoView photo={originalPhoto} />
+              <FlavourBadge flavour="original" photo={originalPhoto} priority />
               <h3>Original</h3>
               <p>The classic rainbow candy shell.</p>
             </article>
             <article className="panel">
+              <FlavourBadge flavour="berry" soldOut />
               <h3>Berry</h3>
-              <p>Sold out</p>
             </article>
             <article className="panel">
+              <FlavourBadge flavour="sour" soldOut />
               <h3>Sour</h3>
-              <p>Sold out</p>
             </article>
           </div>
         </div>

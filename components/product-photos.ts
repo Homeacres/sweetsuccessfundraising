@@ -17,9 +17,18 @@ export const originalPhoto: ProductPhoto = {
   height: 1247,
 };
 
+export type FlavourBand = "original" | "berry" | "sour";
+
 /** Berry (2) and Sour (3) are sold out. */
 export function flavourSoldOut(sortOrder: number | null | undefined): boolean {
   return sortOrder === 2 || sortOrder === 3;
+}
+
+export function flavourForSort(sortOrder: number | null | undefined): FlavourBand | null {
+  if (sortOrder === 1) return "original";
+  if (sortOrder === 2) return "berry";
+  if (sortOrder === 3) return "sour";
+  return null;
 }
 
 /** Sold-out flavours and unknown sort orders keep the card's no-photo layout. */

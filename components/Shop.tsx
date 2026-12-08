@@ -1,6 +1,7 @@
 "use client";
 
 import { useMemo, useRef, useState } from "react";
+import { FlavourBadge, type FlavourBand } from "@/components/FlavourBadge";
 import { ProductPhotoView } from "@/components/ProductPhoto";
 import type { ProductPhoto } from "@/components/product-photos";
 import { buyerContactError, type PaymentMethod } from "@/lib/buyer";
@@ -26,6 +27,7 @@ type Product = {
   description: string | null;
   photo: ProductPhoto | null;
   soldOut?: boolean;
+  flavour?: FlavourBand | null;
 };
 type Bag = { bagTypeId: string; code: string; name: string; teamShareCents: number };
 type Line = { cpId: string; productId: string; bagTypeId: string; qty: number; fromMixPack: boolean };
@@ -294,9 +296,10 @@ export function Shop(props: {
         <div className="candy">
           {props.products.map((product) => (
             <article className="panel" key={product.productId}>
-              {product.photo ? <ProductPhotoView photo={product.photo} /> : null}
+              {product.flavour ? (
+                <FlavourBadge flavour={product.flavour} photo={product.soldOut ? null : product.photo} soldOut={product.soldOut} />
+              ) : product.photo ? <ProductPhotoView photo={product.photo} /> : null}
               {product.displayName ? <h3>{product.displayName}</h3> : null}
-              {product.soldOut ? <p>Sold out</p> : null}
               {!product.soldOut && product.description ? <p className="muted">{product.description}</p> : null}
               {!product.soldOut && props.bags.map((bag) => {
                 const unit = unitPriceCents(props.tiers, bag.bagTypeId);
