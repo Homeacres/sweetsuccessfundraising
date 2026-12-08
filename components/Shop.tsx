@@ -25,6 +25,7 @@ type Product = {
   displayName: string | null;
   description: string | null;
   photo: ProductPhoto | null;
+  soldOut?: boolean;
 };
 type Bag = { bagTypeId: string; code: string; name: string; teamShareCents: number };
 type Line = { cpId: string; productId: string; bagTypeId: string; qty: number; fromMixPack: boolean };
@@ -262,7 +263,7 @@ export function Shop(props: {
             <div className="panel" style={{ marginTop: 12 }}>
               <h3>{openOffer.label}</h3>
               <p className="muted">{draftBags} of {openOffer.bagCount} standard bags</p>
-              {props.products.map((product) => (
+              {props.products.filter((product) => !product.soldOut).map((product) => (
                 <div className="qty-line" key={product.productId}>
                   <strong>{product.displayName || "Candy"}</strong>
                   <div className="stepper">
@@ -295,8 +296,9 @@ export function Shop(props: {
             <article className="panel" key={product.productId}>
               {product.photo ? <ProductPhotoView photo={product.photo} /> : null}
               {product.displayName ? <h3>{product.displayName}</h3> : null}
-              {product.description ? <p className="muted">{product.description}</p> : null}
-              {props.bags.map((bag) => {
+              {product.soldOut ? <p>Sold out</p> : null}
+              {!product.soldOut && product.description ? <p className="muted">{product.description}</p> : null}
+              {!product.soldOut && props.bags.map((bag) => {
                 const unit = unitPriceCents(props.tiers, bag.bagTypeId);
                 const qty = qtyOf(product.productId, bag.bagTypeId);
                 return (

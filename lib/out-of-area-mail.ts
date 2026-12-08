@@ -1,15 +1,11 @@
 import type { PostalArea } from "@/lib/area";
 import { appUrl } from "@/lib/env";
-import { isPersonalGmail } from "@/lib/email/send";
+import { replyToAddress } from "@/lib/email/reply-to";
 import { IMPLIED_WAITLIST_CONSENT, WAITLIST_CONTACT_EMAIL, WAITLIST_CONTACT_NAME, WAITLIST_CONTACT_SITE, WAITLIST_CONTACT_SITE_URL, WAITLIST_MAILING_ADDRESS, formatServedCode, outOfAreaTally, planOutOfAreaSave, waitlistEmailSubject, waitlistEmailText, waitlistGreeting } from "@/lib/waitlist-copy";
 import { waitlistUnsubscribeHeaders } from "@/lib/waitlist-headers";
 
-const PUBLIC_WAITLIST_REPLY_TO = "hello@sweetsuccessfundraising.com";
-
 export function waitlistReplyTo(env: Record<string, string | undefined> = process.env): string {
-  const value = (env.SSF_WAITLIST_REPLY_TO || PUBLIC_WAITLIST_REPLY_TO).trim();
-  if (!value || isPersonalGmail(value)) throw new Error("SSF_WAITLIST_REPLY_TO cannot be a personal Gmail");
-  return value;
+  return replyToAddress(env);
 }
 
 export type SavedWaitlist = { token: string; keepToken: string; unsubscribedAt: string | null };

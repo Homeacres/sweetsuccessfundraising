@@ -95,15 +95,17 @@ export function applicationApplicantEmail(input: {
   firstName: string;
   team: string;
   summary: BagEstimate | null;
-  startUrl?: string;
-  unsubscribeUrl?: string;
+  startUrl: string;
+  unsubscribeUrl: string;
   replyTo?: string | null;
   sport?: string;
 }): ApplyEmail {
+  if (!input.startUrl || !input.unsubscribeUrl) {
+    throw new Error("Applicant email needs a start link and an unsubscribe link");
+  }
   if (!input.summary) {
-    const start = input.startUrl || "https://example.com/o/start";
-    const text = `Hi ${input.firstName},\n\nThanks for reaching out about a fundraiser for ${input.team}.\n\nStart my fundraiser: ${start}\n\nThe Sweet Success Family`;
-    const html = `<p>Hi ${escapeHtml(input.firstName)},</p><p>Thanks for reaching out about a fundraiser for ${escapeHtml(input.team)}.</p><p><a href="${escapeHtml(start)}">Start my fundraiser</a></p><p>The Sweet Success Family</p>`;
+    const text = `Hi ${input.firstName},\n\nThanks for reaching out about a fundraiser for ${input.team}.\n\nStart my fundraiser: ${input.startUrl}\n\nThe Sweet Success Family`;
+    const html = `<p>Hi ${escapeHtml(input.firstName)},</p><p>Thanks for reaching out about a fundraiser for ${escapeHtml(input.team)}.</p><p><a href="${escapeHtml(input.startUrl)}">Start my fundraiser</a></p><p>The Sweet Success Family</p>`;
     const wrapped = shell("Your fundraiser", html, text);
     return { subject: `Your ${input.team} fundraiser`, ...wrapped, headers: input.replyTo ? { "Reply-To": input.replyTo } : undefined };
   }
@@ -112,8 +114,8 @@ export function applicationApplicantEmail(input: {
       firstName: input.firstName,
       teamName: input.team,
       summary: input.summary,
-      startUrl: input.startUrl || "https://example.com/o/start",
-      unsubscribeUrl: input.unsubscribeUrl || "https://example.com/o/unsubscribe",
+      startUrl: input.startUrl,
+      unsubscribeUrl: input.unsubscribeUrl,
       sport: input.sport,
     }),
     input.replyTo,

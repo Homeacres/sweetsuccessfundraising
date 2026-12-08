@@ -1,3 +1,5 @@
+import { replyToAddress } from "@/lib/email/reply-to";
+
 /** No public area-waitlist page exists. Out-of-area people join from the home page. */
 export const AREA_WAITLIST_PATH = "/";
 
@@ -13,11 +15,9 @@ export const DECLINE_REASON_LABELS: Record<DeclineReason, string> = {
 };
 
 const NOTE_LIMIT = 500;
-const REPLY_DOMAIN = "team.sweetsuccessfundraising.com";
 
 export function declineReplyTo(env: Record<string, string | undefined> = process.env): string {
-  const domain = (env.INBOUND_REPLY_DOMAIN || REPLY_DOMAIN).trim().toLowerCase().replace(/^@/, "") || REPLY_DOMAIN;
-  return `hello@${domain}`;
+  return replyToAddress(env);
 }
 
 export function isDeclineReason(value: string): value is DeclineReason {

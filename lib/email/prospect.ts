@@ -1,4 +1,5 @@
 import { activityLine } from "@/lib/email/activity-lines";
+import { replyToAddress } from "@/lib/email/reply-to";
 import { appUrl } from "@/lib/env";
 import { organizerActionSecret, signOrganizerAction } from "@/lib/organizer-token";
 import { prospectFields, type ProspectFields } from "@/lib/quote-copy";
@@ -30,7 +31,7 @@ export function inboundEmailEnabled(env: Record<string, string | undefined> = pr
 /** Shared team inbox. Only when inbound email is on. Otherwise no Reply-To header. */
 export function prospectReplyTo(_organizerId: string, env: Record<string, string | undefined> = process.env): string | null {
   if (!inboundEmailEnabled(env)) return null;
-  return `hello@${inboundReplyDomain(env)}`;
+  return replyToAddress(env);
 }
 
 export type ProspectLinks = {

@@ -1,7 +1,6 @@
 /**
- * Stand-in photos for the rainbow candy shell line.
- * Drop the real bag pictures in later with the same filenames:
- * public/products/original.png, public/products/berry.png, public/products/sour.png.
+ * Original uses the freeze-dried rainbow candy photo from the old site.
+ * Berry and Sour are sold out and have no photo.
  * Sort order matches the three products: 1 Original, 2 Berry, 3 Sour.
  */
 export type ProductPhoto = {
@@ -11,38 +10,20 @@ export type ProductPhoto = {
   height: number;
 };
 
-const WIDTH = 900;
-const HEIGHT = 1200;
-
 export const originalPhoto: ProductPhoto = {
-  src: "/products/original.png",
-  alt: "Placeholder for Original. Orange rim.",
-  width: WIDTH,
-  height: HEIGHT,
+  src: "/photos/fruit-chews.jpg",
+  alt: "Original freeze-dried rainbow candy",
+  width: 935,
+  height: 1247,
 };
 
-export const berryPhoto: ProductPhoto = {
-  src: "/products/berry.png",
-  alt: "Placeholder for Berry. Red rim.",
-  width: WIDTH,
-  height: HEIGHT,
-};
+/** Berry (2) and Sour (3) are sold out. */
+export function flavourSoldOut(sortOrder: number | null | undefined): boolean {
+  return sortOrder === 2 || sortOrder === 3;
+}
 
-export const sourPhoto: ProductPhoto = {
-  src: "/products/sour.png",
-  alt: "Placeholder for Sour. Lime rim.",
-  width: WIDTH,
-  height: HEIGHT,
-};
-
-const BY_SORT: Record<number, ProductPhoto> = {
-  1: originalPhoto,
-  2: berryPhoto,
-  3: sourPhoto,
-};
-
-/** Unknown sort order keeps the card's no-photo layout. */
+/** Sold-out flavours and unknown sort orders keep the card's no-photo layout. */
 export function productPhotoForSort(sortOrder: number | null | undefined): ProductPhoto | null {
-  if (typeof sortOrder !== "number") return null;
-  return BY_SORT[sortOrder] ?? null;
+  if (sortOrder === 1) return originalPhoto;
+  return null;
 }

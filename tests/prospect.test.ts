@@ -77,7 +77,8 @@ describe("prospect copy", () => {
     expect(DEFAULT_INBOUND_REPLY_DOMAIN).toBe("team.sweetsuccessfundraising.com");
     expect(prospectReplyTo(organizerId, {})).toBeNull();
     const on = prospectReplyTo(organizerId, { INBOUND_EMAIL_ENABLED: "true" });
-    expect(on).toBe("hello@team.sweetsuccessfundraising.com");
+    expect(on).toBe("hello@sweetsuccessfundraising.com");
+    expect(prospectReplyTo(organizerId, { INBOUND_EMAIL_ENABLED: "true", REPLY_TO: "inbox@sweetsuccessfundraising.com" })).toBe("inbox@sweetsuccessfundraising.com");
   });
 });
 

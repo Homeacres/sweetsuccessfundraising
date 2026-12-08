@@ -7,6 +7,7 @@ import { bagEstimate, bagEstimateFromStoredCents, bagsEach, totalBagsForGoalCent
 import { applicationApplicantEmail } from "@/lib/email/copy";
 import { dollarsToCents, formatTeamCad } from "@/lib/money";
 import { QUOTE_REUSE_MS, repeatQuotesOpen, sameRecentQuote } from "@/lib/apply";
+import { prospectActionUrls } from "@/lib/email/prospect";
 import { formatQuoteGoal, onPageQuote, SHELF_STABLE_HEADING, SHELF_STABLE_NOTE, TEAM_KEEP_ABOUT } from "@/lib/quote-copy";
 
 const active = ["Hockey", "Soccer", "Other"];
@@ -214,7 +215,13 @@ describe("apply email", () => {
   const summary = bagEstimate(2000, 20)!;
 
   it("includes the estimate sentences and no source brand", () => {
-    const message = applicationApplicantEmail({ firstName: "Pat", team: "Hawks", summary });
+    const message = applicationApplicantEmail({
+      firstName: "Pat",
+      team: "Hawks",
+      summary,
+      startUrl: "https://sweetsuccessfundraising.com/o/start",
+      unsubscribeUrl: "https://sweetsuccessfundraising.com/o/unsubscribe",
+    });
     expect(applyThanksHeading("Pat")).toBe("Thanks, Pat! Here's your quote.");
     const confirmation = readFileSync("components/ApplyForm.tsx", "utf8");
     const quotePage = confirmation.slice(confirmation.indexOf("export function ApplyConfirmation"), confirmation.indexOf("export function ApplyForm"));
@@ -261,6 +268,8 @@ describe("apply email", () => {
       consent: false,
       summary,
       env: {},
+      startUrl: "https://sweetsuccessfundraising.com/o/start",
+      unsubscribeUrl: "https://sweetsuccessfundraising.com/o/unsubscribe",
     });
     expect(notices.map((notice) => notice.to)).toEqual(["pat@example.com"]);
     expect(applyAdminRecipient({})).toBeNull();
@@ -299,7 +308,13 @@ describe("apply email", () => {
   });
 
   it("sends only when the flag and key are both set", async () => {
-    const summaryMessage = applicationApplicantEmail({ firstName: "Pat", team: "Hawks", summary });
+    const summaryMessage = applicationApplicantEmail({
+      firstName: "Pat",
+      team: "Hawks",
+      summary,
+      startUrl: "https://sweetsuccessfundraising.com/o/start",
+      unsubscribeUrl: "https://sweetsuccessfundraising.com/o/unsubscribe",
+    });
     const sent: string[] = [];
     const logged: string[] = [];
     const result = await deliverApplyNotices({
@@ -320,5 +335,28 @@ describe("apply email", () => {
     expect(result.sent).toBe(true);
     expect(sent).toEqual(["pat@example.com", "owner@example.com"]);
     expect(logged).toEqual(["sent:re_123", "sent:re_123"]);
+  });
+
+  it("builds no applicant email when the organizer action secret is unset", () => {
+    expect(prospectActionUrls("org-1", {})).toBeNull();
+    const notices = planApplicantNotices({
+      applicantEmail: "pat@example.com",
+      firstName: "Pat",
+      lastName: "Lee",
+      phone: "",
+      team: "Hawks",
+      sport: "Hockey",
+      city: "Calgary",
+      postal: "T2P 1J9",
+      participants: 20,
+      goalDollars: 2000,
+      howHeard: "",
+      consent: false,
+      summary,
+      env: {},
+    });
+    expect(notices).toEqual([]);
+    expect(JSON.stringify(notices)).not.toContain("example.com");
+    expect(readFileSync("lib/email/copy.ts", "utf8")).not.toContain("example.com");
   });
 });

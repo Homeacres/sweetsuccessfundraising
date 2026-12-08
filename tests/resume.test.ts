@@ -1,6 +1,8 @@
+import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { resumeEstimateEmail } from "@/lib/email/copy";
 import { resumeFoundNote, resumeLookupResponse } from "@/lib/resume";
+import { resumeEmailsEnabled } from "@/lib/resume-copy";
 import { signResumeToken, verifyResumeToken } from "@/lib/resume-token";
 
 const SECRET = "test-secret";
@@ -28,5 +30,9 @@ describe("resume link", () => {
     expect(mail.text).toContain("The Sweet Success Family");
     expect(mail.text).toContain("https://preview.example/?resume=token");
     expect(resumeFoundNote()).toBe("We found your earlier estimate — check your email for a link to pick up where you left off");
+    expect(resumeEmailsEnabled({})).toBe(false);
+    expect(resumeEmailsEnabled({ RESUME_EMAIL_ENABLED: "true" })).toBe(true);
+    expect(readFileSync("components/ApplyForm.tsx", "utf8")).toContain("resumeEmails");
+    expect(readFileSync("lib/resume.ts", "utf8")).toContain("resumeEmailsEnabled");
   });
 });

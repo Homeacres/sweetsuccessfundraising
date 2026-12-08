@@ -1,6 +1,7 @@
 import { ApplyForm } from "@/components/ApplyForm";
 import { ProductPhotoView } from "@/components/ProductPhoto";
-import { berryPhoto, originalPhoto, sourPhoto } from "@/components/product-photos";
+import { originalPhoto } from "@/components/product-photos";
+import { resumeEmailsEnabled } from "@/lib/resume-copy";
 import { sportListUnavailable, type SportChoice } from "@/lib/apply-sport";
 import { listSports } from "@/lib/catalog";
 import { supabaseConfigured } from "@/lib/env";
@@ -52,7 +53,7 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
           </div>
           <div>
             {!configured && <p className="lede">The application form needs the server environment before it can save.</p>}
-            <ApplyForm sports={sports} sportsError={sportsError} initialResume={initialResume} />
+            <ApplyForm sports={sports} sportsError={sportsError} initialResume={initialResume} resumeEmails={resumeEmailsEnabled()} />
           </div>
         </div>
       </section>
@@ -91,21 +92,16 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
           <div className="grid-3" style={{ marginTop: 28 }}>
             <article className="panel">
               <ProductPhotoView photo={originalPhoto} />
-              <p className="kicker">Orange rim</p>
               <h3>Original</h3>
-              <p>The classic rainbow candy shell. The stand-in picture stays until the real bag photo is ready.</p>
+              <p>The classic rainbow candy shell.</p>
             </article>
             <article className="panel">
-              <ProductPhotoView photo={berryPhoto} />
-              <p className="kicker">Red rim</p>
               <h3>Berry</h3>
-              <p>The berry rainbow candy shell. The stand-in picture stays until the real bag photo is ready.</p>
+              <p>Sold out</p>
             </article>
             <article className="panel">
-              <ProductPhotoView photo={sourPhoto} />
-              <p className="kicker">Lime rim</p>
               <h3>Sour</h3>
-              <p>The sour rainbow candy shell. The stand-in picture stays until the real bag photo is ready.</p>
+              <p>Sold out</p>
             </article>
           </div>
         </div>
@@ -118,7 +114,7 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
           <div className="grid-3" style={{ marginTop: 28 }}>
             <article className="panel">
               <h3>Nothing to pay up front.</h3>
-              <p>No upfront cost. [NEEDS CHRIS'S SHIPPING-MINIMUM WORDING]</p>
+              <p>No upfront cost. Fundraisers start at 100 bags.</p>
             </article>
             <article className="panel">
               <h3>Easy payments.</h3>

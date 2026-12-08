@@ -136,10 +136,12 @@ export function ApplyForm({
   sports,
   sportsError,
   initialResume = null,
+  resumeEmails = false,
 }: {
   sports: SportChoice[];
   sportsError: boolean;
   initialResume?: ResumeDraft | null;
+  resumeEmails?: boolean;
 }) {
   const formRef = useRef<HTMLFormElement>(null);
   const alertRef = useRef<HTMLDivElement>(null);
@@ -236,6 +238,7 @@ export function ApplyForm({
   }, [awayCode]);
 
   async function noticeResume(email: string) {
+    if (!resumeEmails) return;
     const trimmed = email.trim();
     if (!trimmed.includes("@")) return;
     setResumeNote(true);
@@ -374,7 +377,7 @@ export function ApplyForm({
   if (done === "already") {
     return (
       <div className="card quote-card" id="apply">
-        <p id="resume-note">{resumeFoundNote()}</p>
+        {resumeEmails ? <p id="resume-note">{resumeFoundNote()}</p> : null}
         <ShelfNote />
         <button
           type="button"
@@ -447,7 +450,7 @@ export function ApplyForm({
         defaultValue={draft?.email || ""}
         onBlur={(event) => { void noticeResume(event.currentTarget.value); }}
       />
-      {resumeNote ? <p className="fine" id="resume-note">{resumeFoundNote()}</p> : null}
+      {resumeEmails && resumeNote ? <p className="fine" id="resume-note">{resumeFoundNote()}</p> : null}
       <label htmlFor="phone">Phone <span className="fine">(optional)</span></label>
       <input id="phone" name="phone" type="tel" autoComplete="tel" defaultValue={draft?.phone || ""} />
       <RequiredLabel htmlFor="team">Team, Association or Club name</RequiredLabel>

@@ -47,6 +47,10 @@ export function planApplicantNotices(input: {
   unsubscribeUrl?: string;
   replyTo?: string | null;
 }): ApplyNotice[] {
+  if (!input.startUrl || !input.unsubscribeUrl) {
+    console.error("apply email skipped: signed organizer links are missing");
+    return [];
+  }
   const summaryText = applicationApplicantEmail({
     firstName: input.firstName,
     team: input.team,

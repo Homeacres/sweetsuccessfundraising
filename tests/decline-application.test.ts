@@ -64,7 +64,8 @@ Thanks again, and we're cheering for Screenshot Sprites.
 
 The Sweet Success Family`);
     expect(mail.text).not.toContain("This note is not sent");
-    expect(mail.headers["Reply-To"]).toBe("hello@team.sweetsuccessfundraising.com");
+    expect(mail.headers["Reply-To"]).toBe("hello@sweetsuccessfundraising.com");
+    expect(declineReplyTo({ REPLY_TO: "inbox@sweetsuccessfundraising.com" })).toBe("inbox@sweetsuccessfundraising.com");
     expect(mail.headers["Reply-To"]).not.toMatch(/gmail/i);
   });
 
@@ -154,11 +155,11 @@ describe("decline send", () => {
       subject: "About your fundraiser application for Screenshot Sprites",
       html: "<p>Hi</p>",
       text: "Hi",
-      headers: { "Reply-To": "hello@team.sweetsuccessfundraising.com" },
+      headers: { "Reply-To": "hello@sweetsuccessfundraising.com" },
     };
     const preview = resendBody(message, declineSendEnv({ VERCEL_ENV: "preview", EMAIL_TEST_RECIPIENT: "person@example.com" }));
     expect(preview.to).toEqual(["delivered@resend.dev"]);
-    expect(preview.headers?.["Reply-To"]).toBe("hello@team.sweetsuccessfundraising.com");
+    expect(preview.headers?.["Reply-To"]).toBe("hello@sweetsuccessfundraising.com");
     const local = resendBody(message, declineSendEnv({}));
     expect(local.to).toEqual(["delivered@resend.dev"]);
     const live = resendBody(message, declineSendEnv({ VERCEL_ENV: "production" }));

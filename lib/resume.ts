@@ -5,6 +5,7 @@ import { sendEmail } from "@/lib/email/send";
 import { appUrl, supabaseConfigured } from "@/lib/env";
 import { isEmail } from "@/lib/text";
 import { organizerActionSecret } from "@/lib/organizer-token";
+import { resumeEmailsEnabled } from "@/lib/resume-copy";
 import { signResumeToken, verifyResumeToken } from "@/lib/resume-token";
 import { supabaseAdmin } from "@/lib/supabase/admin";
 
@@ -32,7 +33,7 @@ export function resumeLookupResponse(): { ok: true } {
 }
 
 export async function sendResumeIfKnown(email: string): Promise<void> {
-  if (!isEmail(email) || !supabaseConfigured()) return;
+  if (!resumeEmailsEnabled() || !isEmail(email) || !supabaseConfigured()) return;
   const secret = organizerActionSecret();
   if (!secret) return;
   const db = supabaseAdmin();

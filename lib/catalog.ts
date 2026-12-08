@@ -1,4 +1,4 @@
-import { productPhotoForSort, type ProductPhoto } from "@/components/product-photos";
+import { flavourSoldOut, productPhotoForSort, type ProductPhoto } from "@/components/product-photos";
 
 /** Pilot sells single standard bags. Premium stays in the database and is filtered here. */
 export const PILOT_BAG_CODES = ["standard"] as const;
@@ -143,7 +143,7 @@ export async function playersForSlug(teamSlug: string): Promise<PickerPlayer[]> 
   return data ?? [];
 }
 
-export type ShopProduct = PublicProduct & { photo: ProductPhoto | null };
+export type ShopProduct = PublicProduct & { photo: ProductPhoto | null; soldOut: boolean };
 
 export type ShopBag = {
   bagTypeId: string;
@@ -194,10 +194,14 @@ export async function shopCatalog(sportName: string): Promise<ShopCatalog> {
     tierLabels = (labelRes.data ?? []).map((row) => ({ qty: row.qty, label: row.label }));
   }
 
-  const products: ShopProduct[] = (productsRes.data ?? []).map((product) => ({
-    ...publicCatalogProduct(product, names.get(product.product_id)),
-    photo: productPhotoForSort(product.sort_order),
-  }));
+  const products: ShopProduct[] = (productsRes.data ?? []).map((product) => {
+    const soldOut = flavourSoldOut(product.sort_order);
+    return {
+      ...publicCatalogProduct(product, names.get(product.product_id)),
+      photo: soldOut ? null : productPhotoForSort(product.sort_order),
+      soldOut,
+    };
+  });
 
   const bags: ShopBag[] = (bagsRes.data ?? [])
     .filter((bag) => pilotSellableBag(bag.code))

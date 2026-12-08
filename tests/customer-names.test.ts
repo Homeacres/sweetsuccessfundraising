@@ -207,27 +207,30 @@ describe("customer-facing product names", () => {
 
     const applySummary = bagEstimate(2000, 20);
     expect(applySummary).not.toBeNull();
-    const applyMail = applicationApplicantEmail({ firstName: "Pat", team: "Hawks", summary: applySummary! });
+    const applyMail = applicationApplicantEmail({
+      firstName: "Pat",
+      team: "Hawks",
+      summary: applySummary!,
+      startUrl: "https://sweetsuccessfundraising.com/o/start",
+      unsubscribeUrl: "https://sweetsuccessfundraising.com/o/unsubscribe",
+    });
     expect(descriptiveBrandHits(`${applyMail.subject}\n${applyMail.text}\n${applyMail.html}`)).toEqual([]);
     expect(descriptiveBrandHits(readFileSync("lib/estimate.ts", "utf8"))).toEqual([]);
   });
 
-  it("attaches finished-product photos by sort order and keeps brand words out of the alt text", () => {
-    expect(productPhotoForSort(1)?.src).toBe("/products/original.png");
-    expect(productPhotoForSort(2)?.src).toBe("/products/berry.png");
-    expect(productPhotoForSort(3)?.src).toBe("/products/sour.png");
-    expect(productPhotoForSort(1)?.alt).toContain("Original");
-    expect(productPhotoForSort(2)?.alt).toContain("Berry");
-    expect(productPhotoForSort(3)?.alt).toContain("Sour");
+  it("shows the original photo and leaves Berry and Sour without a picture", () => {
+    expect(productPhotoForSort(1)?.src).toBe("/photos/fruit-chews.jpg");
+    expect(productPhotoForSort(1)?.alt).toBe("Original freeze-dried rainbow candy");
+    expect(productPhotoForSort(2)).toBeNull();
+    expect(productPhotoForSort(3)).toBeNull();
     expect(productPhotoForSort(4)).toBeNull();
     expect(productPhotoForSort(null)).toBeNull();
-    for (const order of [1, 2, 3]) {
-      const photo = productPhotoForSort(order);
-      expect(photo).not.toBeNull();
-      expect(descriptiveBrandHits(photo!.alt)).toEqual([]);
-      for (const name of SOURCE_NAMES) {
-        expect(photo!.alt).not.toContain(name);
-      }
-    }
+    expect(descriptiveBrandHits(productPhotoForSort(1)!.alt)).toEqual([]);
+    const page = readFileSync("app/page.tsx", "utf8");
+    expect(page).toContain("Sold out");
+    expect(page).toContain("No upfront cost. Fundraisers start at 100 bags.");
+    expect(page).not.toContain("stand-in picture");
+    expect(page).not.toContain("Placeholder for");
+    expect(readFileSync("components/Shop.tsx", "utf8")).toContain("Sold out");
   });
 });
