@@ -45,6 +45,7 @@ export async function CampaignShop({ teamSlug, playerSlug }: { teamSlug: string;
       players={players.map((player) => ({ cpId: player.cp_id, name: player.display_name }))}
       initialCpId={selected?.cp_id ?? null}
       products={withCustomerCandyNames(catalog.products, campaign.product_names)}
+      badgePreview={campaign.badge_preview}
       bags={catalog.bags.map((bag) => ({
         bagTypeId: bag.bagTypeId,
         code: bag.code,

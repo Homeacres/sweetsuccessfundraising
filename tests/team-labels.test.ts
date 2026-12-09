@@ -48,6 +48,6 @@ describe("team candy labels", () => {
     expect(page).toContain("Share participant links");
     expect(readFileSync("app/o/dashboard/[token]/page.tsx", "utf8")).toContain('signOrganizerAction(parsed.organizerId, "customize"');
     expect(readFileSync("components/Shop.tsx", "utf8")).toContain("<TeamBadge");
-    expect(readFileSync("docs/team-badge-storage.md", "utf8")).toContain("Do not run");
+    expect(readFileSync("supabase/migrations/20261209120000_campaign_badge_preview.sql", "utf8")).toContain("add column if not exists badge_preview");
   });
 });

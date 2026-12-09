@@ -4,6 +4,7 @@ import { flavourForSort, type FlavourBand } from "@/components/product-photos";
 import { BADGE_COPY } from "@/lib/badge/copy";
 import { supabaseConfigured } from "@/lib/env";
 import { organizerActionSecret, signOrganizerAction, verifyOrganizerAction } from "@/lib/organizer-token";
+import { productNamesLocked } from "@/lib/badge/spec";
 import { HOUSE_CANDY_NAME, customerCandyName } from "@/lib/team-labels";
 import { supabaseAdmin } from "@/lib/supabase/admin";
 
@@ -51,6 +52,12 @@ export default async function CustomizePage({
       </main>
     );
   }
+  const { count: orderCount, error: orderError } = await db
+    .from("orders")
+    .select("order_id", { count: "exact", head: true })
+    .eq("campaign_id", campaign.campaign_id);
+  if (orderError) throw orderError;
+  const badgeLocked = productNamesLocked(orderCount ?? 0);
 
   const { data: products, error: productError } = await db
     .from("products")
@@ -103,8 +110,8 @@ export default async function CustomizePage({
 
       <section style={{ marginTop: 22 }}>
         <h2>2. Design the team badge</h2>
-        <p className="muted">Make the sticker here. The files download to your device. The shop shows a round team mark until the sticker itself can be saved.</p>
-        <BadgeBuilder startingNames={startingNames} />
+        <p className="muted">Lock the design to save the badge supporters see. The print files still download to your device.</p>
+        <BadgeBuilder startingNames={startingNames} campaignToken={token} orderLocked={badgeLocked} />
       </section>
 
       <section className="panel" style={{ marginTop: 22 }}>

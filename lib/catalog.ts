@@ -116,12 +116,13 @@ export type CampaignRecord = {
   start_date: string | null;
   end_date: string | null;
   product_names: unknown;
+  badge_preview: string | null;
 };
 
 export async function campaignBySlug(teamSlug: string): Promise<CampaignRecord | null> {
   const { data, error } = await supabaseAdmin()
     .from("campaigns")
-    .select("campaign_id, campaign_name, sport, team_slug, goal_cad, team_raised_cents, status, start_date, end_date, product_names")
+    .select("campaign_id, campaign_name, sport, team_slug, goal_cad, team_raised_cents, status, start_date, end_date, product_names, badge_preview")
     .eq("team_slug", teamSlug)
     .maybeSingle();
   if (error) throw error;

@@ -1,32 +1,16 @@
-# Saving the team badge
+# Team badge preview
 
-This is a plan. Do not run the SQL.
+`campaigns.badge_preview` is applied. The matching file is `supabase/migrations/20261209120000_campaign_badge_preview.sql`.
 
-The badge builder on `/o/customize/[token]` draws the sticker in the browser and downloads the files. It does not write a table, a column, or a file bucket. There is nowhere to put the finished picture today.
+When an organizer locks the design on `/o/customize/[token]`, the browser sends a PNG data URL of about 512 pixels. The server keeps it only when it is `data:image/png;base64`, the bytes decode as a PNG, and the file is at most 200 KB. The shop shows that picture in an image tag. An empty value stays the initials circle.
 
-Candy names are different. They already fit in `campaigns.product_names`. Each saved name is stored under that candy's product id. Older keys in the same object are left as they are. Supporters see the team name, or Original, Berry, or Sour when the team has not chosen one. Packing can show `Team name (house name)`. Pricing, inventory, and the real product do not change.
-
-Until the sticker can be saved, the order page shows a round mark with the fundraiser's initials. That mark is not the print file.
-
-## What to add later
-
-One text column on `campaigns` is enough. After the organizer locks the design, the server saves the small preview picture in that column. The order page then shows that picture instead of the initials. No new table, no file bucket, and no new access rule. The shop already reads `campaigns` from the server.
-
-```sql
--- Proposal only. Do not run.
-
-alter table public.campaigns
-  add column badge_preview text;
-
-comment on column public.campaigns.badge_preview is
-  'Saved team badge preview. A label only. Packing, pricing, and inventory do not read it.';
-```
+The first order freezes the preview. A later save returns 409 `rename_locked`, and the customize page shows the locked message.
 
 ## Rollback
 
-```sql
--- Proposal only. Do not run.
+Do not run this unless the column should be removed.
 
+```sql
 alter table public.campaigns
   drop column if exists badge_preview;
 ```

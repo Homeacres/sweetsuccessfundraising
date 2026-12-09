@@ -62,6 +62,7 @@ export function Shop(props: {
   bundles: ShopBundle[];
   orderTarget?: { kind: "supporter"; shareToken: string; firstName: string } | { kind: "parent"; parentToken: string };
   notice?: string | null;
+  badgePreview?: string | null;
 }) {
   const pickerRef = useRef<HTMLDivElement>(null);
   const [playerId, setPlayerId] = useState(props.initialCpId || props.players[0]?.cpId || "");
@@ -191,7 +192,7 @@ export function Shop(props: {
     <div className="page wrap">
       <p className="kicker">Team fundraiser</p>
       <h1>{props.campaignName}</h1>
-      {props.campaignName ? <TeamBadge name={props.campaignName} /> : null}
+      {props.campaignName ? <TeamBadge name={props.campaignName} preview={props.badgePreview} /> : null}
       {props.notice ? <div className="alert">{props.notice}</div> : null}
       <p className="sub">
         {props.orderTarget?.kind === "supporter"

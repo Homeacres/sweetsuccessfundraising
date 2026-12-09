@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { brandInText } from "@/lib/badge/brand-names";
 import { inappropriateInText } from "@/lib/badge/blocked-words";
+import { BADGE_PREVIEW_MAX_BYTES, BADGE_SHOP_PX } from "@/lib/badge-preview";
 import { drawBadge, type BadgeFonts } from "@/lib/badge/draw";
 import { BADGE_IDEAS, cycleSetIndex, namesFromSet } from "@/lib/badge/ideas";
 import { applyLogoPalette, coloursFromLogoUrl, readableLogoCombo } from "@/lib/badge/logo-colours";
@@ -66,7 +67,15 @@ function revokeLocked(files: LockedFiles | null) {
   }
 }
 
-export function BadgeBuilder({ startingNames }: { startingNames?: Partial<Record<FlavourId, string>> } = {}) {
+export function BadgeBuilder({
+  startingNames,
+  campaignToken,
+  orderLocked = false,
+}: {
+  startingNames?: Partial<Record<FlavourId, string>>;
+  campaignToken?: string;
+  orderLocked?: boolean;
+} = {}) {
   const [design, setDesign] = useState<BadgeSet>(() => ({
     ...EMPTY_DESIGN,
     names: {
@@ -343,6 +352,15 @@ export function BadgeBuilder({ startingNames }: { startingNames?: Partial<Record
         return;
       }
       const fonts = readFonts();
+      if (campaignToken) {
+        const saved = await saveShopPreview(designForFlavour(printable, "original"), fonts, campaignToken);
+        if (!saved.ok) {
+          setLockNote(saved.note);
+          dialogRef.current?.close();
+          setLocking(false);
+          return;
+        }
+      }
       const rendered = await Promise.all(FLAVOUR_IDS.map(async (flavour) => {
         const one = designForFlavour(printable, flavour);
         const [printBlob, previewBlob] = await Promise.all([
@@ -647,9 +665,10 @@ export function BadgeBuilder({ startingNames }: { startingNames?: Partial<Record
               {issueLines.map((line) => <p key={line}>{line}</p>)}
             </div>
           ) : null}
+          {orderLocked ? <p className="alert" role="status">{BADGE_COPY.locked}</p> : null}
           {lockNote ? <p className="alert error" role="alert">{lockNote}</p> : null}
 
-          {locked ? null : (
+          {locked || orderLocked ? null : (
             <div className="badge-actions">
               <button type="button" className="btn btn-ghost" onClick={onPreview}>{BADGE_COPY.preview}</button>
               <button type="button" className="btn btn-gold" onClick={openLock} disabled={brandHit}>{BADGE_COPY.lock}</button>
@@ -720,6 +739,35 @@ function ColourField({
       </div>
     </div>
   );
+}
+
+async function saveShopPreview(design: BadgeDesign, fonts: BadgeFonts, token: string): Promise<{ ok: true } | { ok: false; note: string }> {
+  let dataUrl = "";
+  for (const size of [BADGE_SHOP_PX, 384, 256, 192]) {
+    const blob = await renderPng(design, size, fonts);
+    if (blob.size <= BADGE_PREVIEW_MAX_BYTES) {
+      dataUrl = await blobToDataUrl(blob);
+      break;
+    }
+  }
+  if (!dataUrl.startsWith("data:image/png;base64,")) return { ok: false, note: BADGE_COPY.downloadFailed };
+  const response = await fetch("/api/o/badge-preview", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ token, preview: dataUrl }),
+  });
+  if (response.status === 409) return { ok: false, note: BADGE_COPY.locked };
+  if (!response.ok) return { ok: false, note: BADGE_COPY.downloadFailed };
+  return { ok: true };
+}
+
+function blobToDataUrl(blob: Blob): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(String(reader.result || ""));
+    reader.onerror = () => reject(new Error("png"));
+    reader.readAsDataURL(blob);
+  });
 }
 
 async function renderPng(design: BadgeDesign, sheetPx: number, fonts: BadgeFonts): Promise<Blob> {

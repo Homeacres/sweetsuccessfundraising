@@ -46,7 +46,7 @@ export default async function ShareShopPage({
     }))),
     shop.cp_id,
   );
-  const { data: campaign } = await db.from("campaigns").select("sport, product_names").eq("campaign_id", shop.campaign_id).maybeSingle();
+  const { data: campaign } = await db.from("campaigns").select("sport, product_names, badge_preview").eq("campaign_id", shop.campaign_id).maybeSingle();
   const [catalog, bundles] = await Promise.all([shopCatalog(campaign?.sport || ""), shopBundles()]);
   const notice = query.placed === "cash" ? "Cash order saved. Pay the parent, and they will mark it received." : null;
 
@@ -61,6 +61,7 @@ export default async function ShareShopPage({
       players={teammates.map((person) => ({ cpId: person.id, name: person.label, firstName: person.firstName }))}
       initialCpId={shop.cp_id}
       products={withCustomerCandyNames(catalog.products, campaign?.product_names)}
+      badgePreview={campaign?.badge_preview}
       bags={catalog.bags.map((bag) => ({
         bagTypeId: bag.bagTypeId,
         code: bag.code,
