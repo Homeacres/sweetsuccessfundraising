@@ -5,6 +5,7 @@ import { campaignBySlug, playersForSlug, shopBundles, shopCatalog } from "@/lib/
 import { formatUserDate, todayInEdmonton } from "@/lib/dates";
 import { supabaseConfigured } from "@/lib/env";
 import { shopPhase } from "@/lib/launch";
+import { withCustomerCandyNames } from "@/lib/team-labels";
 
 export async function CampaignShop({ teamSlug, playerSlug }: { teamSlug: string; playerSlug?: string }) {
   if (!supabaseConfigured()) {
@@ -43,7 +44,8 @@ export async function CampaignShop({ teamSlug, playerSlug }: { teamSlug: string;
       endDate={campaign.end_date}
       players={players.map((player) => ({ cpId: player.cp_id, name: player.display_name }))}
       initialCpId={selected?.cp_id ?? null}
-      products={catalog.products}
+      products={withCustomerCandyNames(catalog.products, campaign.product_names)}
+      badgePreview={campaign.badge_preview}
       bags={catalog.bags.map((bag) => ({
         bagTypeId: bag.bagTypeId,
         code: bag.code,

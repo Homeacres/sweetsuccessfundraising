@@ -21,7 +21,13 @@ function envelope(to: string, message: { subject: string; html: string; text: st
 const messages: { type: string; mail: OutboundEmail }[] = [
   {
     type: "apply_confirmation",
-    mail: envelope("pat@example.com", applicationApplicantEmail({ firstName: "Pat", team: "Hawks", summary })),
+    mail: envelope("pat@example.com", applicationApplicantEmail({
+      firstName: "Pat",
+      team: "Hawks",
+      summary,
+      startUrl: "https://sweetsuccessfundraising.com/o/start",
+      unsubscribeUrl: "https://sweetsuccessfundraising.com/o/unsubscribe",
+    })),
   },
   {
     type: "apply_confirmation_copy",
@@ -147,7 +153,13 @@ describe("EMAIL_TEST_RECIPIENT", () => {
         {
           to: "pat@example.com",
           emailType: "apply_confirmation",
-          message: applicationApplicantEmail({ firstName: "Pat", team: "Hawks", summary }),
+          message: applicationApplicantEmail({
+            firstName: "Pat",
+            team: "Hawks",
+            summary,
+            startUrl: "https://sweetsuccessfundraising.com/o/start",
+            unsubscribeUrl: "https://sweetsuccessfundraising.com/o/unsubscribe",
+          }),
         },
       ],
       env: {},
@@ -171,7 +183,13 @@ describe("EMAIL_TEST_RECIPIENT", () => {
         {
           to: "pat@example.com",
           emailType: "apply_confirmation",
-          message: applicationApplicantEmail({ firstName: "Pat", team: "Hawks", summary }),
+          message: applicationApplicantEmail({
+            firstName: "Pat",
+            team: "Hawks",
+            summary,
+            startUrl: "https://sweetsuccessfundraising.com/o/start",
+            unsubscribeUrl: "https://sweetsuccessfundraising.com/o/unsubscribe",
+          }),
         },
       ],
       env: { EMAIL_TEST_RECIPIENT: "qa@example.com", RESEND_API_KEY: "re_test" },

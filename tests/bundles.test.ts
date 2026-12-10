@@ -72,6 +72,6 @@ describe("which bundles a shop may show", () => {
   it("shows test tiers on preview and hides them in production", () => {
     expect(visibleBundleOffers(offers, { VERCEL_ENV: "preview" }).map((offer) => offer.label)).toEqual(["Live", "7-Pack"]);
     expect(visibleBundleOffers(offers, { VERCEL_ENV: "production" }).map((offer) => offer.label)).toEqual(["Live"]);
-    expect(pilotBundleOffers(visibleBundleOffers(offers, { VERCEL_ENV: "preview" }))).toEqual([]);
+    expect(pilotBundleOffers(visibleBundleOffers(offers, { VERCEL_ENV: "preview" })).map((offer) => offer.label)).toEqual(["Live", "7-Pack"]);
   });
 });

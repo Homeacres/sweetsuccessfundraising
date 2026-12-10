@@ -37,7 +37,7 @@ describe("pilot boundaries", () => {
     expect(combined).not.toContain("save with");
     expect(combined).not.toContain("best value");
     expect(combined).not.toContain("max savings");
-    expect(shop).toContain("pick any");
+    expect(shop).toContain("flavours that are still for sale");
     expect(shop).toContain("TEST pricing");
     expect(shop).toContain("hasMultiBagTiers");
   });

@@ -1,8 +1,9 @@
-import { productPhotoForSort, type ProductPhoto } from "@/components/product-photos";
+import { flavourForSort, flavourSoldOut, productPhotoForSort, type FlavourBand, type ProductPhoto } from "@/components/product-photos";
+import { playerDisplayName } from "@/lib/names";
 
 /** Pilot sells single standard bags. Premium stays in the database and is filtered here. */
 export const PILOT_BAG_CODES = ["standard"] as const;
-export const PILOT_BUNDLES_ENABLED = false;
+export const PILOT_BUNDLES_ENABLED = true;
 
 export function pilotSellableBag(code: string): boolean {
   return (PILOT_BAG_CODES as readonly string[]).includes(code);
@@ -114,12 +115,14 @@ export type CampaignRecord = {
   status: string;
   start_date: string | null;
   end_date: string | null;
+  product_names: unknown;
+  badge_preview: string | null;
 };
 
 export async function campaignBySlug(teamSlug: string): Promise<CampaignRecord | null> {
   const { data, error } = await supabaseAdmin()
     .from("campaigns")
-    .select("campaign_id, campaign_name, sport, team_slug, goal_cad, team_raised_cents, status, start_date, end_date")
+    .select("campaign_id, campaign_name, sport, team_slug, goal_cad, team_raised_cents, status, start_date, end_date, product_names, badge_preview")
     .eq("team_slug", teamSlug)
     .maybeSingle();
   if (error) throw error;
@@ -135,15 +138,20 @@ export type PickerPlayer = {
 
 export async function playersForSlug(teamSlug: string): Promise<PickerPlayer[]> {
   const { data, error } = await supabaseAdmin()
-    .from("v_campaign_player_picker")
-    .select("cp_id, player_slug, display_name, registered_at")
-    .eq("team_slug", teamSlug)
+    .from("campaign_participants")
+    .select("cp_id, player_slug, player_first_name, player_last_name, registered_at, campaigns!inner(team_slug)")
+    .eq("campaigns.team_slug", teamSlug)
     .order("registered_at");
   if (error) throw error;
-  return data ?? [];
+  return (data ?? []).map((row) => ({
+    cp_id: row.cp_id,
+    player_slug: row.player_slug,
+    display_name: playerDisplayName(row.player_first_name, row.player_last_name, false),
+    registered_at: row.registered_at,
+  }));
 }
 
-export type ShopProduct = PublicProduct & { photo: ProductPhoto | null };
+export type ShopProduct = PublicProduct & { photo: ProductPhoto | null; soldOut: boolean; flavour: FlavourBand | null };
 
 export type ShopBag = {
   bagTypeId: string;
@@ -194,10 +202,15 @@ export async function shopCatalog(sportName: string): Promise<ShopCatalog> {
     tierLabels = (labelRes.data ?? []).map((row) => ({ qty: row.qty, label: row.label }));
   }
 
-  const products: ShopProduct[] = (productsRes.data ?? []).map((product) => ({
-    ...publicCatalogProduct(product, names.get(product.product_id)),
-    photo: productPhotoForSort(product.sort_order),
-  }));
+  const products: ShopProduct[] = (productsRes.data ?? []).map((product) => {
+    const soldOut = flavourSoldOut(product.sort_order);
+    return {
+      ...publicCatalogProduct(product, names.get(product.product_id)),
+      photo: soldOut ? null : productPhotoForSort(product.sort_order),
+      soldOut,
+      flavour: flavourForSort(product.sort_order),
+    };
+  });
 
   const bags: ShopBag[] = (bagsRes.data ?? [])
     .filter((bag) => pilotSellableBag(bag.code))

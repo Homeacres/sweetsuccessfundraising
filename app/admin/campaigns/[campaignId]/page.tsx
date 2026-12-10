@@ -5,9 +5,12 @@ import { isAdminRequest } from "@/lib/admin-auth";
 import { packLines } from "@/lib/pick-list";
 import { appUrl } from "@/lib/env";
 import { canAdminUndoCashReceived } from "@/lib/ledger-rules";
-import { formatUserDate } from "@/lib/dates";
+import { formatUserDate, todayInEdmonton } from "@/lib/dates";
 import { formatCad, formatTeamCad } from "@/lib/money";
-import { parseRemittanceDeadline, remittanceDeadlineDate } from "@/lib/remittance-deadline";
+import { FulfillmentBadge } from "@/components/FulfillmentBadge";
+import { campaignDisplay } from "@/lib/campaign-stage";
+import { fulfillmentClock, readFulfillmentSettings } from "@/lib/fulfillment-clock";
+import { campaignCloseDate } from "@/lib/remittance-deadline";
 import { supporterShopPath } from "@/lib/roster";
 import { supabaseAdmin } from "@/lib/supabase/admin";
 
@@ -42,7 +45,7 @@ export default async function CampaignAdminPage({
 
   const { data: campaign, error } = await db
     .from("campaigns")
-    .select("campaign_id, campaign_name, team_slug, sport, status, start_date, end_date, goal_cad, team_raised_cents, total_raised_cad")
+    .select("campaign_id, campaign_name, team_slug, sport, status, start_date, end_date, goal_cad, team_raised_cents, total_raised_cad, shipping_method, delivered_at")
     .eq("campaign_id", campaignId)
     .maybeSingle();
   if (error) throw error;
@@ -58,6 +61,23 @@ export default async function CampaignAdminPage({
     if (result.error) throw result.error;
   }
 
+  const config = await db.from("platform_config").select("key, value").in("key", ["fulfillment_days", "fulfillment_goal_days"]);
+  const today = todayInEdmonton();
+  const settings = readFulfillmentSettings(config.error ? [] : config.data);
+  const display = campaignDisplay({
+    status: String(campaign.status),
+    start: campaign.start_date,
+    end: campaign.end_date,
+    today,
+    shippingMethod: campaign.shipping_method,
+  });
+  const clock = fulfillmentClock({
+    status: String(campaign.status),
+    end: campaign.end_date,
+    deliveredAt: campaign.delivered_at,
+    today,
+    settings,
+  });
   const grouped = new Map<string, { name: string; orders: Map<string, { buyer: string; email: string; phone: string | null; lines: PickRow[] }> }>();
   for (const row of picks) {
     const player = grouped.get(row.cpId) ?? {
@@ -73,10 +93,16 @@ export default async function CampaignAdminPage({
   return (
     <main className="page wrap">
       <AdminNav />
+      {errorFlag === "step" ? <p className="alert error">That step was already saved, or this campaign is not ready for it.</p> : null}
+      {errorFlag === "ship" ? <p className="alert error">Choose how the order gets to the organizer. A courier needs a carrier.</p> : null}
+      {errorFlag === "cost" ? <p className="alert error">Enter the shipping cost in dollars, like 12.50.</p> : null}
+      <FulfillmentStep campaignId={campaignId} status={String(campaign.status)} />
       <div className="page-head">
         <div>
           <h1>{campaign.campaign_name}</h1>
           <p className="muted">{campaign.sport} · {campaign.status}{campaign.team_slug ? ` · /t/${campaign.team_slug}` : ""}</p>
+          <span className={`stage-pill stage-${display.tone}`}>{display.label}</span>
+          <FulfillmentBadge clock={clock} />
         </div>
         <div className="page-actions no-print">
           <PrintButton />
@@ -182,25 +208,24 @@ export default async function CampaignAdminPage({
 
 async function LedgerAdmin({ campaignId, endDate }: { campaignId: string; endDate: string | null }) {
   const db = supabaseAdmin();
-  const [peopleRes, cashRes, remitRes, configRes] = await Promise.all([
+  const [peopleRes, cashRes, remitRes] = await Promise.all([
     db.from("campaign_participants").select("cp_id, player_first_name, player_last_name, share_token").eq("campaign_id", campaignId).order("registered_at"),
     db.from("orders").select("order_id, buyer_name, total_cad, payment_status, payment_method, cash_received_at, remittance_id").eq("campaign_id", campaignId).eq("payment_method", "cash"),
     db.from("parent_remittances").select("remittance_id, amount_cents, status, method").eq("campaign_id", campaignId).eq("status", "pending"),
-    db.from("platform_config").select("value").eq("key", "remittance_deadline").maybeSingle(),
   ]);
   const missing = [peopleRes.error, cashRes.error, remitRes.error].find((error) => error && /does not exist|schema cache|share_token|payment_method|parent_remittances/i.test(error.message));
   if (missing) {
     return <p className="muted">Parent ledger details appear after the parent ledger migration is applied.</p>;
   }
-  for (const result of [peopleRes, cashRes, remitRes, configRes]) {
+  for (const result of [peopleRes, cashRes, remitRes]) {
     if (result.error) throw result.error;
   }
-  const deadline = remittanceDeadlineDate(parseRemittanceDeadline(configRes.data?.value), endDate);
+  const deadline = campaignCloseDate(endDate);
   const origin = appUrl();
   return (
     <section className="panel no-print" style={{ margin: "16px 0" }}>
       <h2>Cash and shop links</h2>
-      <p className="muted">Cash must be remitted by {deadline ? formatUserDate(deadline) : "the order cut-off"} to be packed. Change the deadline on the campaigns page.</p>
+      <p className="muted">Orders must be fully paid by the campaign close date{deadline ? ` (${formatUserDate(deadline)})` : ""} or they are not processed.</p>
       <h3>Supporter links</h3>
       <ul>
         {(peopleRes.data ?? []).map((person) => (
@@ -244,4 +269,44 @@ async function LedgerAdmin({ campaignId, endDate }: { campaignId: string; endDat
       {!(remitRes.data ?? []).length ? <p className="muted">No open remittance.</p> : null}
     </section>
   );
+}
+
+function FulfillmentStep({ campaignId, status }: { campaignId: string; status: string }) {
+  if (status === "closed") {
+    return (
+      <form className="no-print" action={`/api/admin/campaigns/${campaignId}/packing`} method="post">
+        <button className="btn btn-navy" type="submit">Start packing</button>
+        <p className="muted">This is the bulk order for the organizer. One step at a time.</p>
+      </form>
+    );
+  }
+  if (status === "packing") {
+    return (
+      <form className="ship-form no-print panel" id="ship-form" action={`/api/admin/campaigns/${campaignId}/shipped`} method="post">
+        <h2>Mark shipped</h2>
+        <p className="muted">How does the whole order get to the organizer?</p>
+        <label className="ship-choice"><input id="method-deliver" type="radio" name="method" value="we_deliver" required defaultChecked /> We delivered it</label>
+        <label className="ship-choice"><input id="method-pickup" type="radio" name="method" value="group_pickup" /> Group picks up</label>
+        <label className="ship-choice"><input id="method-courier" type="radio" name="method" value="courier" /> Courier</label>
+        <div className="courier-fields">
+          <label htmlFor="carrier">Carrier</label>
+          <input id="carrier" name="carrier" />
+          <label htmlFor="tracking">Tracking number <span className="fine">(optional)</span></label>
+          <input id="tracking" name="tracking" />
+        </div>
+        <label htmlFor="cost">Shipping cost (CAD, optional)</label>
+        <input id="cost" name="cost" inputMode="decimal" placeholder="12.50" />
+        <button className="btn btn-navy ship-submit" type="submit">Mark shipped</button>
+        <button className="btn btn-navy pickup-submit" type="submit">Ready for pickup</button>
+      </form>
+    );
+  }
+  if (status === "shipped") {
+    return (
+      <form className="no-print" action={`/api/admin/campaigns/${campaignId}/delivered`} method="post">
+        <button className="btn btn-navy" type="submit">Mark delivered</button>
+      </form>
+    );
+  }
+  return null;
 }

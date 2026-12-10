@@ -2,7 +2,6 @@ import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { isAdminRequest } from "@/lib/admin-auth";
 import { prospectActionUrls } from "@/lib/email/prospect";
-import { appUrl } from "@/lib/env";
 import { isTestOrganizerName, maskPreviewEmail, previewKeepEmail } from "@/lib/preview-links";
 import { supporterShopPath } from "@/lib/roster";
 import { supabaseAdmin } from "@/lib/supabase/admin";
@@ -41,8 +40,6 @@ export default async function PreviewLinksPage() {
     .not("cash_receipt_token", "is", null)
     .limit(20);
   const { data: waitlist } = await db.from("area_waitlist").select("email, keep_token").limit(50);
-  const origin = appUrl();
-
   return (
     <main className="page wrap">
       <h1>Preview links</h1>
@@ -56,17 +53,17 @@ export default async function PreviewLinksPage() {
             <h2>{team.organization_name}</h2>
             {links ? (
               <ul>
-                <li><a href={`${origin}/o/start/${tokenOf(links.startUrl)}`}>Organizer start</a></li>
-                <li><a href={`${origin}/o/roster/${tokenOf(links.rosterUrl)}`}>Roster</a></li>
-                <li><a href={`${origin}/o/window/${tokenOf(links.windowsUrl)}`}>Sale window</a></li>
+                <li><a href={`/o/start/${tokenOf(links.startUrl)}`}>Organizer start</a></li>
+                <li><a href={`/o/roster/${tokenOf(links.rosterUrl)}`}>Roster</a></li>
+                <li><a href={`/o/window/${tokenOf(links.windowsUrl)}`}>Sale window</a></li>
                 <li>
                   {team.offered_window_id
-                    ? <a href={`${origin}/o/window/${tokenOf(links.acceptUrl)}`}>Accept offered window</a>
+                    ? <a href={`/o/window/${tokenOf(links.acceptUrl)}`}>Accept offered window</a>
                     : "no offer on file"}
                 </li>
-                <li><a href={`${origin}/o/dashboard/${tokenOf(links.dashboardUrl)}`}>Dashboard</a></li>
-                <li><a href={`${origin}/p/join/${tokenOf(links.signupUrl)}`}>Parent join</a></li>
-                <li><a href={`${origin}/p/join/${tokenOf(links.signupUrl)}?done=1`}>Parent share links</a></li>
+                <li><a href={`/o/dashboard/${tokenOf(links.dashboardUrl)}`}>Dashboard</a></li>
+                <li><a href={`/p/join/${tokenOf(links.signupUrl)}`}>Parent join</a></li>
+                <li><a href={`/p/join/${tokenOf(links.signupUrl)}?done=1`}>Parent share links</a></li>
               </ul>
             ) : null}
             {teamCampaigns.map((campaign) => (
@@ -84,13 +81,13 @@ export default async function PreviewLinksPage() {
                       <li key={player.parent_token}>
                         {player.player_first_name}
                         {" · "}
-                        <a href={`${origin}/p/ledger/${player.parent_token}`}>Parent ledger</a>
+                        <a href={`/p/ledger/${player.parent_token}`}>Parent ledger</a>
                         {" · "}
-                        <a href={`${origin}/p/ledger/${player.parent_token}/remit/success`}>Remit success</a>
+                        <a href={`/p/ledger/${player.parent_token}/remit/success`}>Remit success</a>
                         {" · "}
-                        <a href={`${origin}/l/${player.parent_token}`}>Leaderboard</a>
+                        <a href={`/l/${player.parent_token}`}>Leaderboard</a>
                         {" · "}
-                        <a href={`${origin}${supporterShopPath(player.share_token)}`}>Shop</a>
+                        <a href={supporterShopPath(player.share_token)}>Shop</a>
                       </li>
                     ))}
                 </ul>
@@ -103,7 +100,7 @@ export default async function PreviewLinksPage() {
         <h2>Cash receipts</h2>
         <ul>
           {(receipts ?? []).filter((row) => row.cash_receipt_token).map((row) => (
-            <li key={row.cash_receipt_token}><a href={`${origin}/r/${row.cash_receipt_token}`}>Cash receipt</a></li>
+            <li key={row.cash_receipt_token}><a href={`/r/${row.cash_receipt_token}`}>Cash receipt</a></li>
           ))}
         </ul>
       </section>
@@ -114,9 +111,9 @@ export default async function PreviewLinksPage() {
             <li key={row.keep_token}>
               {maskPreviewEmail(row.email)}
               {" · "}
-              <a href={`${origin}/waitlist/keep?t=${encodeURIComponent(row.keep_token)}`}>Confirm</a>
+              <a href={`/waitlist/keep?t=${encodeURIComponent(row.keep_token)}`}>Confirm</a>
               {" · "}
-              <a href={`${origin}/waitlist/keep?t=${encodeURIComponent(row.keep_token)}&done=1`}>Thank you</a>
+              <a href={`/waitlist/keep?t=${encodeURIComponent(row.keep_token)}&done=1`}>Thank you</a>
             </li>
           ))}
         </ul>
@@ -124,11 +121,11 @@ export default async function PreviewLinksPage() {
       <section className="panel" style={{ marginTop: 16 }}>
         <h2>Invalid links</h2>
         <ul>
-          <li><a href={`${origin}/o/start/invalid`}>Start</a></li>
-          <li><a href={`${origin}/p/join/invalid`}>Join</a></li>
-          <li><a href={`${origin}/p/ledger/invalid`}>Ledger</a></li>
-          <li><a href={`${origin}/waitlist/keep?t=invalid`}>Keep</a></li>
-          <li><a href={`${origin}/waitlist/unsubscribe/invalid`}>Unsubscribe</a></li>
+          <li><a href="/o/start/invalid">Start</a></li>
+          <li><a href="/p/join/invalid">Join</a></li>
+          <li><a href="/p/ledger/invalid">Ledger</a></li>
+          <li><a href="/waitlist/keep?t=invalid">Keep</a></li>
+          <li><a href="/waitlist/unsubscribe/invalid">Unsubscribe</a></li>
           <li><Link href="/checkout/cancelled">Checkout cancelled</Link></li>
         </ul>
       </section>

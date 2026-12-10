@@ -1,5 +1,6 @@
 import { buyerContactError, isNorthAmericanPhone, type PaymentMethod } from "@/lib/buyer";
 import { bundlePickError, type BundlePick } from "@/lib/bundles";
+import { flavourForSort, flavourSoldOut } from "@/components/product-photos";
 import { pilotCheckoutRejection, shopBundles } from "@/lib/catalog";
 import { splitBundleCents } from "@/lib/bundles";
 import { todayInEdmonton } from "@/lib/dates";
@@ -12,7 +13,8 @@ import { getStripe } from "@/lib/stripe";
 import { supabaseAdmin } from "@/lib/supabase/admin";
 import { normalizeCartLines, type IncomingLine } from "@/lib/cart";
 import { CartPricingError } from "@/lib/pricing";
-import { sportThemedName, stripeCheckoutProduct } from "@/lib/public-names";
+import { stripeFlavourLines } from "@/lib/public-names";
+import { customerCandyName } from "@/lib/team-labels";
 import { cleanText, isEmail } from "@/lib/text";
 
 export type CheckoutResult = { ok: true; url: string } | { ok: false; error: string; status: number };
@@ -308,7 +310,7 @@ async function finishOrder(input: {
   const productIds = [...new Set([...normalized.map((line) => line.productId), ...bundlePicks.map((pick) => pick.productId)].filter(Boolean))];
   const bagIds = [...new Set([...normalized.map((line) => line.bagTypeId), ...bundlePicks.map((pick) => pick.bagTypeId)].filter(Boolean))];
   const [productsRes, bagsRes] = await Promise.all([
-    db.from("products").select("product_id").eq("is_active", true).in("product_id", productIds),
+    db.from("products").select("product_id, sort_order").eq("is_active", true).in("product_id", productIds),
     db.from("bag_types").select("bag_type_id, code").eq("is_active", true).in("bag_type_id", bagIds),
   ]);
   if (productsRes.error) throw productsRes.error;
@@ -316,6 +318,9 @@ async function finishOrder(input: {
   const bagRows = bagsRes.data ?? [];
   if ((productsRes.data ?? []).length !== productIds.length || bagRows.length !== bagIds.length) {
     return { ok: false, error: "One of those candies is no longer for sale.", status: 400 };
+  }
+  if ((productsRes.data ?? []).some((row) => flavourSoldOut(row.sort_order))) {
+    return { ok: false, error: "That flavour is sold out.", status: 400 };
   }
   const pilotBlock = pilotCheckoutRejection({
     bagCodes: bagRows.map((bag) => String(bag.code || "")),
@@ -394,17 +399,10 @@ async function finishOrder(input: {
   if (!familyId) return { ok: false, error: "One of those participants is not on this team.", status: 400 };
 
   const nameByProduct = new Map<string, string>();
-  const { data: campaignRow } = await db.from("campaigns").select("sport").eq("campaign_id", campaign.campaign_id).maybeSingle();
-  const { data: sport } = campaignRow?.sport
-    ? await db.from("sports").select("sport_id").eq("sport_name", campaignRow.sport).maybeSingle()
-    : { data: null };
-  if (sport?.sport_id) {
-    const { data: names } = await db
-      .from("sport_product_names")
-      .select("product_id, display_name")
-      .eq("sport_id", sport.sport_id)
-      .in("product_id", productIds);
-    for (const name of names ?? []) nameByProduct.set(name.product_id, name.display_name);
+  const { data: campaignRow } = await db.from("campaigns").select("product_names").eq("campaign_id", campaign.campaign_id).maybeSingle();
+  const { data: productRows } = await db.from("products").select("product_id, sort_order").in("product_id", productIds);
+  for (const product of productRows ?? []) {
+    nameByProduct.set(product.product_id, customerCandyName(campaignRow?.product_names, product.product_id, flavourForSort(product.sort_order)));
   }
 
   const snapshot = [...rows]
@@ -420,7 +418,7 @@ async function finishOrder(input: {
       from_mix_pack: row.from_mix_pack,
       bundle_offer_id: row.bundle_offer_id,
       bundle_label: row.bundle_label,
-      display_name: sportThemedName(nameByProduct.get(row.product_id)),
+      display_name: nameByProduct.get(row.product_id) ?? "Freeze-dried candy",
     }));
 
   const { data: order, error: orderError } = await db
@@ -494,19 +492,22 @@ async function finishOrder(input: {
               },
             }]
           : []),
-        ...(singleRows.length
-          ? [{
-              quantity: 1,
-              price_data: {
-                currency: "cad",
-                unit_amount: singleRows.reduce((sum, row) => sum + row.gross_cents, 0),
-                product_data: stripeCheckoutProduct({
-                  campaignName: campaign.campaign_name,
-                  totalBags: singleRows.reduce((sum, row) => sum + row.qty, 0),
-                }),
-              },
-            }]
-          : []),
+        ...stripeFlavourLines({
+          campaignName: campaign.campaign_name,
+          rows: singleRows.map((row) => ({
+            productId: row.product_id,
+            qty: row.qty,
+            cents: row.gross_cents,
+            name: nameByProduct.get(row.product_id) ?? null,
+          })),
+        }).map((line) => ({
+          quantity: line.quantity,
+          price_data: {
+            currency: "cad",
+            unit_amount: line.unitAmount,
+            product_data: { name: line.name, description: line.description },
+          },
+        })),
       ],
       success_url: `${origin}${input.successPath}`,
       cancel_url: `${origin}${input.cancelPath}`,

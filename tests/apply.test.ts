@@ -2,12 +2,13 @@ import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { applyThanksHeading } from "@/lib/apply-heading";
 import { deliverApplyNotices, planApplicantNotices, applyEmailsWillSend, applyAdminRecipient } from "@/lib/apply-email";
-import { applySportOptions, parseParticipantCount, resolveOrganizerSport, SPORT_LIST_ERROR, sportListUnavailable, type SportCatalogRow } from "@/lib/apply-sport";
+import { applySportOptions, parseParticipantCount, resolveApplyEstimate, resolveOrganizerSport, SPORT_LIST_ERROR, sportListUnavailable, type SportCatalogRow } from "@/lib/apply-sport";
 import { bagEstimate, bagEstimateFromStoredCents, bagsEach, totalBagsForGoalCents, totalBagsForGoalDollars } from "@/lib/estimate";
 import { applicationApplicantEmail } from "@/lib/email/copy";
 import { dollarsToCents, formatTeamCad } from "@/lib/money";
-import { QUOTE_REUSE_MS, sameRecentQuote } from "@/lib/apply";
-import { formatQuoteGoal, onPageQuote, TEAM_KEEP_ABOUT } from "@/lib/quote-copy";
+import { QUOTE_REUSE_MS, repeatQuotesOpen, sameRecentQuote } from "@/lib/apply";
+import { prospectActionUrls } from "@/lib/email/prospect";
+import { formatQuoteGoal, onPageQuote, SHELF_STABLE_HEADING, SHELF_STABLE_NOTE, TEAM_KEEP_ABOUT } from "@/lib/quote-copy";
 
 const active = ["Hockey", "Soccer", "Other"];
 
@@ -116,6 +117,11 @@ describe("participants", () => {
     expect(parseParticipantCount(201).ok).toBe(false);
     expect(parseParticipantCount(1.5).ok).toBe(false);
     expect(parseParticipantCount(null).ok).toBe(false);
+    expect(resolveApplyEstimate(null, null)).toEqual({ ok: true, count: null, goalDollars: null });
+    expect(resolveApplyEstimate(null, 2000).ok).toBe(false);
+    expect(resolveApplyEstimate(18, 2000)).toEqual({ ok: true, count: 18, goalDollars: 2000 });
+    const participantsField = source.slice(source.indexOf('id="participants"'), source.indexOf('id="goal"'));
+    expect(participantsField).not.toContain("required");
   });
 });
 
@@ -128,10 +134,19 @@ describe("organizer share copy", () => {
     expect(TEAM_KEEP_ABOUT).toBe("Bags are $12 (GST included), and your group keeps $5 on every bag. That's about 42% of every sale.");
     expect(form).toContain("Calculate your fundraiser");
     expect(form).toContain("See my estimate");
+    expect(SHELF_STABLE_HEADING).toBe("Freeze-dried candy for local groups");
+    expect(SHELF_STABLE_NOTE).toBe("Our freeze-dried treats are shelf stable, so nothing needs to be kept cold. There's no rush to hand out orders, so deliver them at practices and meetups that are already on the schedule.");
+    expect(form).toContain("SHELF_STABLE_HEADING");
+    expect(form).toContain("SHELF_STABLE_NOTE");
+    expect(form).toContain("shelf-note");
+    expect(page).toContain('id="about"');
+    expect(page).not.toContain("Supporters pay online, we make and deliver the order");
     expect(form).not.toContain("Apply to run");
     expect(readFileSync("components/Header.tsx", "utf8")).toContain("Get started");
     expect(readFileSync("components/Header.tsx", "utf8")).not.toContain(">Apply<");
     expect(page).toContain("TEAM_KEEP_ABOUT");
+    expect(page).toContain('href="#apply"');
+    expect(page).toContain("Start my fundraiser");
     expect(page).not.toContain("round dollar");
     expect(form).toContain("TEAM_KEEP_ABOUT");
     expect(form).not.toContain("round dollar");
@@ -161,6 +176,14 @@ describe("quote retry", () => {
     expect(sameRecentQuote(row, input, "Hockey", now)).toBe(true);
     expect(sameRecentQuote(row, { ...input, goalDollars: 3000 }, "Hockey", now)).toBe(false);
     expect(sameRecentQuote({ ...row, created_at: new Date(now - QUOTE_REUSE_MS - 1000).toISOString() }, input, "Hockey", now)).toBe(false);
+    expect(repeatQuotesOpen({ VERCEL_ENV: "preview" })).toBe(true);
+    expect(repeatQuotesOpen({ VERCEL_ENV: "production" })).toBe(false);
+    expect(repeatQuotesOpen({})).toBe(false);
+    const form = readFileSync("components/ApplyForm.tsx", "utf8");
+    expect(form).not.toContain("We already have this quote");
+    expect(form).not.toContain("Use Start my fundraiser in that email");
+    expect(form).toContain("Not you? Use a different email.");
+    expect(form).toContain("resumeFoundNote()");
   });
 });
 
@@ -192,7 +215,13 @@ describe("apply email", () => {
   const summary = bagEstimate(2000, 20)!;
 
   it("includes the estimate sentences and no source brand", () => {
-    const message = applicationApplicantEmail({ firstName: "Pat", team: "Hawks", summary });
+    const message = applicationApplicantEmail({
+      firstName: "Pat",
+      team: "Hawks",
+      summary,
+      startUrl: "https://sweetsuccessfundraising.com/o/start",
+      unsubscribeUrl: "https://sweetsuccessfundraising.com/o/unsubscribe",
+    });
     expect(applyThanksHeading("Pat")).toBe("Thanks, Pat! Here's your quote.");
     const confirmation = readFileSync("components/ApplyForm.tsx", "utf8");
     const quotePage = confirmation.slice(confirmation.indexOf("export function ApplyConfirmation"), confirmation.indexOf("export function ApplyForm"));
@@ -239,6 +268,8 @@ describe("apply email", () => {
       consent: false,
       summary,
       env: {},
+      startUrl: "https://sweetsuccessfundraising.com/o/start",
+      unsubscribeUrl: "https://sweetsuccessfundraising.com/o/unsubscribe",
     });
     expect(notices.map((notice) => notice.to)).toEqual(["pat@example.com"]);
     expect(applyAdminRecipient({})).toBeNull();
@@ -277,7 +308,13 @@ describe("apply email", () => {
   });
 
   it("sends only when the flag and key are both set", async () => {
-    const summaryMessage = applicationApplicantEmail({ firstName: "Pat", team: "Hawks", summary });
+    const summaryMessage = applicationApplicantEmail({
+      firstName: "Pat",
+      team: "Hawks",
+      summary,
+      startUrl: "https://sweetsuccessfundraising.com/o/start",
+      unsubscribeUrl: "https://sweetsuccessfundraising.com/o/unsubscribe",
+    });
     const sent: string[] = [];
     const logged: string[] = [];
     const result = await deliverApplyNotices({
@@ -298,5 +335,28 @@ describe("apply email", () => {
     expect(result.sent).toBe(true);
     expect(sent).toEqual(["pat@example.com", "owner@example.com"]);
     expect(logged).toEqual(["sent:re_123", "sent:re_123"]);
+  });
+
+  it("builds no applicant email when the organizer action secret is unset", () => {
+    expect(prospectActionUrls("org-1", {})).toBeNull();
+    const notices = planApplicantNotices({
+      applicantEmail: "pat@example.com",
+      firstName: "Pat",
+      lastName: "Lee",
+      phone: "",
+      team: "Hawks",
+      sport: "Hockey",
+      city: "Calgary",
+      postal: "T2P 1J9",
+      participants: 20,
+      goalDollars: 2000,
+      howHeard: "",
+      consent: false,
+      summary,
+      env: {},
+    });
+    expect(notices).toEqual([]);
+    expect(JSON.stringify(notices)).not.toContain("example.com");
+    expect(readFileSync("lib/email/copy.ts", "utf8")).not.toContain("example.com");
   });
 });

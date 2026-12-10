@@ -121,10 +121,10 @@ describe("pilot catalog", () => {
   it("sells standard bags only and rejects premium and packs", () => {
     expect(pilotSellableBag("standard")).toBe(true);
     expect(pilotSellableBag("premium")).toBe(false);
-    expect(PILOT_BUNDLES_ENABLED).toBe(false);
-    expect(pilotBundleOffers([{ offerId: "pack" }])).toEqual([]);
+    expect(PILOT_BUNDLES_ENABLED).toBe(true);
+    expect(pilotBundleOffers([{ offerId: "pack" }])).toEqual([{ offerId: "pack" }]);
     expect(pilotCheckoutRejection({ bagCodes: ["premium"], bundleRequested: false })).toBe("One of those candies is no longer for sale.");
-    expect(pilotCheckoutRejection({ bagCodes: ["standard"], bundleRequested: true })).toBe("That pack is not for sale.");
+    expect(pilotCheckoutRejection({ bagCodes: ["standard"], bundleRequested: true })).toBeNull();
     expect(pilotCheckoutRejection({ bagCodes: ["standard"], bundleRequested: false })).toBeNull();
   });
 });

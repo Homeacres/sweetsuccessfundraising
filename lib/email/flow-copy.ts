@@ -1,4 +1,5 @@
 import { activityLine } from "@/lib/email/activity-lines";
+import { DESIGN_BADGE_STEP } from "@/lib/email/prospect";
 import { SIGN_OFF_NAME, prospectReplyTo } from "@/lib/email/prospect";
 import { requestTurnaroundText } from "@/lib/launch";
 import { starSellerLine } from "@/lib/standings";
@@ -138,18 +139,20 @@ export function approvedEmail(input: {
   teamName: string;
   startWindow: string;
   dashboardUrl: string;
+  customizeUrl?: string;
   unsubscribeUrl: string;
   sport?: string;
   env?: Record<string, string | undefined>;
 }): FlowEmail {
   const end = ending(input.unsubscribeUrl);
   const dash = link(input.dashboardUrl, "Open your team dashboard");
+  const badge = input.customizeUrl ? link(input.customizeUrl, DESIGN_BADGE_STEP) : null;
   const activity = activityLine(input.sport);
   const text = `Hi ${input.firstName},
 
 ${activity}
 Thanks for choosing Sweet Success. ${input.teamName} is confirmed for ${input.startWindow}.
-Your dashboard is where you'll see sign-ups and sales as they come in.
+${badge ? `${badge.text}\n` : ""}Your dashboard is where you'll see sign-ups and sales as they come in.
 
 ${dash.text}
 
@@ -159,6 +162,7 @@ ${end.text}`;
   const html = `<p>Hi ${esc(input.firstName)},</p>
 <p>${esc(activity)}</p>
 <p>Thanks for choosing Sweet Success. ${esc(input.teamName)} is confirmed for ${esc(input.startWindow)}.</p>
+${badge ? badge.html : ""}
 <p>Your dashboard is where you'll see sign-ups and sales as they come in.</p>
 ${dash.html}
 <p>Next, we'll email you a short invite that's ready to forward to your participants' families.</p>

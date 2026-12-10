@@ -111,7 +111,7 @@ describe("out-of-area intake", () => {
     expect(store.sent[0].text).not.toMatch(/skittles|jolly rancher|gummy/i);
     expect(readFileSync("lib/waitlist-copy.ts", "utf8")).not.toContain("DRAFT copy, Chris sign-off needed before go-live");
     expect(() => areaOpeningNotice()).toThrow(/not built/);
-    expect(() => waitlistReplyTo({ SSF_WAITLIST_REPLY_TO: "someone@gmail.com" })).toThrow(/personal Gmail/);
+    expect(() => waitlistReplyTo({ REPLY_TO: "someone@gmail.com" })).toThrow(/personal Gmail/);
   });
 
   it("does not add a second row or email an unsubscribed address", async () => {
@@ -201,6 +201,8 @@ describe("out-of-area intake", () => {
     expect(form.match(/role="alert"/g)).toHaveLength(1);
     expect(form).toContain("aria-describedby=\"postal-hint\"");
     expect(form).toContain("postalFieldHint()");
+    expect(form).not.toContain("T0M 1X0");
+    expect(form).not.toContain("placeholder=");
     expect(form).toContain("waitlistHeadline(awayCode)");
     expect(form).not.toContain("dangerouslySetInnerHTML");
     expect(form).not.toContain("Notify me");

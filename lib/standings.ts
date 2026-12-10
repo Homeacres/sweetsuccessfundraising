@@ -25,7 +25,7 @@ export function starSellers(rows: Seller[], limit = 3): string[] {
     .filter((row) => row.optedIn && row.bags > 0)
     .sort((a, b) => b.bags - a.bags || a.first.localeCompare(b.first) || a.last.localeCompare(b.last))
     .slice(0, limit)
-    .map((row) => playerDisplayName(row.first, row.last, true));
+    .map((row) => playerDisplayName(row.first, row.last, false));
 }
 
 /** Null when the list would be empty, so the email line is dropped. */

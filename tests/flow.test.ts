@@ -32,10 +32,10 @@ const base: LiveLinks = {
 
 describe("star sellers", () => {
   it("lists at most three opted-in people with sales and never zeros", () => {
-    expect(starSellers(sellers)).toEqual(["Sam L.", "Jo N.", "Ada K."]);
+    expect(starSellers(sellers)).toEqual(["Sam Lee", "Jo Ng", "Ada Kim"]);
     expect(starSellers(sellers).join(" ")).not.toContain("Bea");
     expect(starSellers(sellers).join(" ")).not.toContain("Cy");
-    expect(starSellers([{ id: "a", first: "Sam", last: "Lee", bags: 2, optedIn: true }])).toEqual(["Sam L."]);
+    expect(starSellers([{ id: "a", first: "Sam", last: "Lee", bags: 2, optedIn: true }])).toEqual(["Sam Lee"]);
     expect(starSellers([{ id: "a", first: "Sam", last: "Lee", bags: 0, optedIn: true }])).toEqual([]);
     expect(starSellerLine("Star sellers since our last update", [])).toBeNull();
     expect(goalPercent(80000, 200000)).toBe(40);
@@ -130,7 +130,7 @@ describe("public sign-up token", () => {
     expect(shopPhase("2026-12-01", "2026-12-20", "2026-12-20")).toBe("open");
     expect(shopPhase("2026-12-01", "2026-12-20", "2026-12-21")).toBe("after");
     const form = readFileSync("components/FlowScreens.tsx", "utf8");
-    expect(readFileSync("lib/launch.ts", "utf8")).toContain("OK to show my participant's first name and last initial in group updates");
+    expect(readFileSync("lib/launch.ts", "utf8")).toContain("OK to show my participant's name in group updates");
     expect(form).toContain('name="leaderboard"');
     expect(form).not.toContain("defaultChecked");
     const join = readFileSync("app/p/join/[token]/page.tsx", "utf8");
@@ -150,8 +150,17 @@ describe("public sign-up token", () => {
     expect(readFileSync("components/FlowScreens.tsx", "utf8")).not.toContain("is not on sale yet");
     expect(readFileSync("components/FlowScreens.tsx", "utf8")).toContain("Not right now");
     expect(readFileSync("app/o/start/[token]/page.tsx", "utf8")).toContain("first_name");
-    expect(readFileSync("components/FlowScreens.tsx", "utf8")).toContain("Add another child");
-    expect(join).toContain("done=1&add=1");
+    const signupForm = readFileSync("components/FlowScreens.tsx", "utf8");
+    const names = readFileSync("components/ParticipantNameFields.tsx", "utf8");
+    expect(signupForm).not.toMatch(/\b(child|children|kid|kids)\b/i);
+    expect(names).toContain("Same as parent");
+    expect(names).toContain("Participant first name");
+    expect(names).toContain("Participant last name");
+    expect(readFileSync("lib/email/copy.ts", "utf8")).toContain("[PLACEHOLDER — CORA] Your participant's supporter link");
+    expect(readFileSync("app/api/p/join/route.ts", "utf8")).toContain("supporter link email failed");
+    expect(names).not.toMatch(/\b(child|children|kid|kids)\b/i);
+    expect(readFileSync("app/api/p/join/route.ts", "utf8")).not.toContain("child2First");
+    expect(join).not.toContain("done=1&add=1");
     expect(readFileSync("supabase/migrations/20261109140000_leaderboard_opt_in.sql", "utf8")).toContain("leaderboard_opt_in boolean not null default false");
     const request = requestReceivedEmail({
       firstName: "Pat",

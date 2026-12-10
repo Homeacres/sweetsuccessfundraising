@@ -13,7 +13,7 @@ export function Header() {
       <nav id="nav-links" className={open ? "nav-links open" : "nav-links"} onClick={() => setOpen(false)}>
         <a href="/#how">How it works</a>
         <a href="/#products">Products</a>
-        <a href="/#about">About</a>
+        <a href="/#about">About Us</a>
         <a className="btn btn-gold" href="/#apply">Get started</a>
       </nav>
     </header>

@@ -1,5 +1,7 @@
 import { ConfirmRequestForm } from "@/components/ConfirmRequestForm";
 import { CopyLink } from "@/components/CopyLink";
+import { ParticipantNameFields } from "@/components/ParticipantNameFields";
+import { TeamBadge } from "@/components/TeamBadge";
 import { confirmSuccessCopy } from "@/lib/confirm-copy";
 import { LEADERBOARD_OPT_IN_LABEL, requestTurnaroundText } from "@/lib/launch";
 import { starSellerLine } from "@/lib/standings";
@@ -26,6 +28,7 @@ export function StartRequestForm(props: {
   windows: WindowChoice[];
   token: string;
   already?: boolean;
+  customizeHref?: string;
 }) {
   const details = props.details;
   if (props.already) {
@@ -35,6 +38,7 @@ export function StartRequestForm(props: {
         <div className="card" style={{ maxWidth: 640 }}>
           <h1>{copy.heading}</h1>
           <p>{copy.body}</p>
+          {props.customizeHref ? <p><a className="btn btn-navy" href={props.customizeHref}>Name your candy</a></p> : null}
         </div>
       </main>
     );
@@ -90,13 +94,15 @@ export function AcceptWindow(props: { team: string; windowLabel: string; token: 
   );
 }
 
-export function ApprovedWindow(props: { team: string; windowLabel: string; dashboardHref: string }) {
+export function ApprovedWindow(props: { team: string; windowLabel: string; customizeHref: string; dashboardHref: string }) {
   return (
     <main className="page wrap">
       <div className="card" style={{ maxWidth: 560 }}>
         <h1>{props.team} is approved</h1>
         <p>Your fundraiser is confirmed for {props.windowLabel}. Nothing goes on sale before your start date.</p>
-        <p><a className="btn btn-navy" href={props.dashboardHref}>Open your team dashboard</a></p>
+        <p>Next, name the candy and make the team badge. Then share participant links.</p>
+        <p><a className="btn btn-navy" href={props.customizeHref}>Name your candy</a></p>
+        <p><a href={props.dashboardHref}>Open your team dashboard</a></p>
       </div>
     </main>
   );
@@ -107,25 +113,25 @@ export const PARENT_OPT_IN_LABEL = LEADERBOARD_OPT_IN_LABEL;
 export function ParentSignupDone(props: {
   team: string;
   links: { name: string; href: string }[];
-  addHref: string;
 }) {
   return (
     <main className="page wrap">
       <h1>You're signed up</h1>
-      <p className="sub">{props.team}. Share each participant's link.</p>
+      <p className="sub">{props.team}. Share this participant's link.</p>
       {props.links.map((item) => (
         <CopyLink key={item.href} label={item.name} href={item.href} />
       ))}
-      <p className="fine"><a href={props.addHref}>Add another child</a></p>
     </main>
   );
 }
 
-export function ParentSignupForm(props: { team: string; token: string }) {
+export function ParentSignupForm(props: { team: string; token: string; badgePreview?: string | null; candyNames?: string[] }) {
   return (
     <main className="page wrap">
       <h1>Sign up your participant</h1>
-      <p className="sub">{props.team}. One parent can add more than one child.</p>
+      <TeamBadge name={props.team} preview={props.badgePreview} />
+      {props.candyNames && props.candyNames.length > 0 ? <p>{props.candyNames.join(" · ")}</p> : null}
+      <p className="sub">Register one participant for {props.team}.</p>
       <form method="post" action="/api/p/join" className="panel">
         <input type="hidden" name="token" value={props.token} />
         <label htmlFor="parentFirst">Your first name</label>
@@ -136,14 +142,7 @@ export function ParentSignupForm(props: { team: string; token: string }) {
         <input id="email" name="email" type="email" required />
         <label htmlFor="phone">Phone <span className="fine">(optional)</span></label>
         <input id="phone" name="phone" type="tel" />
-        <label htmlFor="childFirst">Child first name</label>
-        <input id="childFirst" name="childFirst" required />
-        <label htmlFor="childLast">Child last initial</label>
-        <input id="childLast" name="childLast" required maxLength={20} />
-        <label htmlFor="child2First">Another child first name <span className="fine">(optional)</span></label>
-        <input id="child2First" name="child2First" />
-        <label htmlFor="child2Last">Another child last initial</label>
-        <input id="child2Last" name="child2Last" maxLength={20} />
+        <ParticipantNameFields />
         <label className="check">
           <input type="checkbox" name="leaderboard" />
           <span>{PARENT_OPT_IN_LABEL}</span>
@@ -167,6 +166,9 @@ export function TeamDashboardView(props: {
   periodStars: string[];
   overallStars: string[];
   roster: { name: string; href: string }[];
+  customizeHref?: string;
+  badgePreview?: string | null;
+  candyNames?: string[];
 }) {
   const period = starSellerLine("Star sellers since our last update", props.periodStars);
   const overall = starSellerLine("Top sellers so far", props.overallStars);
@@ -181,6 +183,9 @@ export function TeamDashboardView(props: {
     <main className="page wrap">
       <p className="kicker">Team dashboard</p>
       <h1>{props.team}</h1>
+      <TeamBadge name={props.team} preview={props.badgePreview} />
+      {props.candyNames && props.candyNames.length > 0 ? <p>{props.candyNames.join(" · ")}</p> : null}
+      {props.customizeHref ? <p><a className="btn btn-navy" href={props.customizeHref}>Name your candy and badge</a></p> : null}
       <p>{props.startLabel} to {props.endLabel}</p>
       <p>{props.phase === "open" || props.phase === "after" ? props.progress : "Selling has not started."}</p>
       <ul className="prices">

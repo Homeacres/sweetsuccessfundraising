@@ -1,12 +1,17 @@
 import { ApplyForm } from "@/components/ApplyForm";
-import { ProductPhotoView } from "@/components/ProductPhoto";
-import { bearsPhoto, fruitChewsPhoto, spheresPhoto } from "@/components/product-photos";
+import { FlavourBadge } from "@/components/FlavourBadge";
+import { originalPhoto } from "@/components/product-photos";
+import { resumeEmailsEnabled } from "@/lib/resume-copy";
 import { sportListUnavailable, type SportChoice } from "@/lib/apply-sport";
 import { listSports } from "@/lib/catalog";
 import { supabaseConfigured } from "@/lib/env";
+import { ABOUT_US } from "@/lib/about-copy";
 import { TEAM_KEEP_ABOUT } from "@/lib/quote-copy";
+import { openResume } from "@/lib/resume";
 
-export default async function HomePage() {
+export default async function HomePage({ searchParams }: { searchParams: Promise<{ resume?: string }> }) {
+  const { resume } = await searchParams;
+  const initialResume = resume ? await openResume(resume) : null;
   let sports: SportChoice[] = [];
   let sportsError = false;
   const configured = supabaseConfigured();
@@ -35,18 +40,20 @@ export default async function HomePage() {
           <div>
             <span className="eyebrow">Alberta teams, clubs and groups</span>
             <h1>Raise more.<br /><em>Stress less.</em></h1>
-            <p className="lede">
-              Freeze-dried candy fundraisers for local groups. Supporters pay online, we make and deliver the order, and your organizer hands it out.
-            </p>
             <div className="stats">
-              <div><strong className="stat-phrase">Pay online or by order sheet</strong></div>
               <div><strong>$0</strong><span>upfront to your group</span></div>
             </div>
-            <p>{TEAM_KEEP_ABOUT}</p>
+            <p><a className="btn btn-gold" href="#apply">Start my fundraiser</a></p>
+            <div className="about-us" id="about">
+              <h2>{ABOUT_US.heading}</h2>
+              <p className="about-tagline">{ABOUT_US.tagline}</p>
+              <p className="about-body">{ABOUT_US.body}</p>
+              <p className="about-signoff">{ABOUT_US.signOff}</p>
+            </div>
           </div>
           <div>
             {!configured && <p className="lede">The application form needs the server environment before it can save.</p>}
-            <ApplyForm sports={sports} sportsError={sportsError} />
+            <ApplyForm sports={sports} sportsError={sportsError} initialResume={initialResume} resumeEmails={resumeEmailsEnabled()} />
           </div>
         </div>
       </section>
@@ -80,39 +87,34 @@ export default async function HomePage() {
       <section className="section" id="products">
         <div className="wrap">
           <p className="kicker">What we sell</p>
-          <h2>Freeze-dried candy your fans will actually want</h2>
-          <p className="sub">Three candies, named for your activity on your group's page. Sold by the bag.</p>
+          <h2>Rainbow candy shells</h2>
+          <p className="sub">Three flavours, sold by the bag. Original, Berry, and Sour.</p>
           <div className="grid-3" style={{ marginTop: 28 }}>
             <article className="panel">
-              <ProductPhotoView photo={fruitChewsPhoto} />
-              <p className="kicker">Hockey</p>
-              <h3>Celly Crunches</h3>
-              <p>Freeze-dried fruit chews with a light, loud crunch. Named for the celebration.</p>
+              <FlavourBadge flavour="original" photo={originalPhoto} priority />
+              <h3>Original</h3>
+              <p>The classic rainbow candy shell.</p>
             </article>
             <article className="panel">
-              <ProductPhotoView photo={bearsPhoto} />
-              <p className="kicker">Dance and gymnastics</p>
-              <h3>Backflip Bears</h3>
-              <p>Freeze-dried bears with a snap. A favourite at recitals and meets.</p>
+              <FlavourBadge flavour="berry" soldOut />
+              <h3>Berry</h3>
             </article>
             <article className="panel">
-              <ProductPhotoView photo={spheresPhoto} />
-              <p className="kicker">Baseball</p>
-              <h3>Moon Balls</h3>
-              <p>Freeze-dried hard candy puffed into airy spheres. Intense flavour, one bite.</p>
+              <FlavourBadge flavour="sour" soldOut />
+              <h3>Sour</h3>
             </article>
           </div>
         </div>
       </section>
 
-      <section className="section navy" id="about">
+      <section className="section navy" id="why">
         <div className="wrap">
           <p className="kicker" style={{ color: "#e8c85a" }}>Why groups choose us</p>
           <h2>Fundraising that's easy to run.</h2>
           <div className="grid-3" style={{ marginTop: 28 }}>
             <article className="panel">
               <h3>Nothing to pay up front.</h3>
-              <p>No upfront cost. [NEEDS CHRIS'S SHIPPING-MINIMUM WORDING]</p>
+              <p>No upfront cost. Fundraisers start at 100 bags.</p>
             </article>
             <article className="panel">
               <h3>Easy payments.</h3>
@@ -127,6 +129,7 @@ export default async function HomePage() {
           <p style={{ marginTop: 16 }}><a className="btn btn-gold" href="#apply">Calculate your fundraiser</a></p>
         </div>
       </section>
+
     </main>
   );
 }

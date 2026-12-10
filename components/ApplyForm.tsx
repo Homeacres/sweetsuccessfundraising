@@ -6,7 +6,9 @@ import { applyThanksHeading } from "@/lib/apply-heading";
 import { OTHER_SPORT, SPORT_LIST_ERROR, type SportChoice } from "@/lib/apply-sport";
 import { CASL_CONSENT_TEXT } from "@/lib/consent";
 import { type BagEstimate } from "@/lib/estimate";
-import { formatQuoteGoal, TEAM_KEEP_ABOUT } from "@/lib/quote-copy";
+import { formatQuoteGoal, SHELF_STABLE_HEADING, SHELF_STABLE_NOTE, TEAM_KEEP_ABOUT } from "@/lib/quote-copy";
+import { resumeFoundNote } from "@/lib/resume-copy";
+import type { ResumeDraft } from "@/lib/resume";
 import { WAITLIST_CONTACT_EMAIL, WAITLIST_CONTACT_NAME, WAITLIST_CONTACT_SITE, WAITLIST_CONTACT_SITE_URL, WAITLIST_MAILING_ADDRESS, WAITLIST_RESULT_NOTE, postalFieldHint, waitlistHeadline } from "@/lib/waitlist-copy";
 
 const HEARD = [
@@ -22,7 +24,31 @@ const HEARD = [
 
 type Done = "saved" | "already" | "away";
 
+function ShelfNote() {
+  return (
+    <div className="shelf-note">
+      <p className="shelf-note-title">{SHELF_STABLE_HEADING}</p>
+      <p>{SHELF_STABLE_NOTE}</p>
+    </div>
+  );
+}
+
 const STORAGE_KEY = "ssf-calculator-v1";
+const LAST_ESTIMATE_KEY = "ssf-last-estimate";
+
+type LastEstimate = { participants: string; goal: string };
+
+function readLastEstimate(): LastEstimate | null {
+  try {
+    const raw = localStorage.getItem(LAST_ESTIMATE_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as LastEstimate;
+    if (!parsed?.participants || !parsed?.goal) return null;
+    return { participants: parsed.participants, goal: parsed.goal };
+  } catch {
+    return null;
+  }
+}
 
 type Draft = {
   firstName: string;
@@ -106,13 +132,24 @@ function RequiredLabel({ htmlFor, children }: { htmlFor?: string; children: stri
   );
 }
 
-export function ApplyForm({ sports, sportsError }: { sports: SportChoice[]; sportsError: boolean }) {
+export function ApplyForm({
+  sports,
+  sportsError,
+  initialResume = null,
+  resumeEmails = false,
+}: {
+  sports: SportChoice[];
+  sportsError: boolean;
+  initialResume?: ResumeDraft | null;
+  resumeEmails?: boolean;
+}) {
   const formRef = useRef<HTMLFormElement>(null);
   const alertRef = useRef<HTMLDivElement>(null);
-  const [consent, setConsent] = useState(false);
+  const [consent, setConsent] = useState(initialResume?.consent ?? false);
   const [company, setCompany] = useState("");
-  const [sport, setSport] = useState("");
-  const [sportOther, setSportOther] = useState("");
+  const [sport, setSport] = useState(initialResume?.sport ?? "");
+  const [sportOther, setSportOther] = useState(initialResume?.sportOther ?? "");
+  const [resumeNote, setResumeNote] = useState(false);
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [done, setDone] = useState<Done | null>(null);
@@ -120,17 +157,31 @@ export function ApplyForm({ sports, sportsError }: { sports: SportChoice[]; spor
   const [thanksName, setThanksName] = useState("");
   const [thanksEmail, setThanksEmail] = useState("");
   const [startUrl, setStartUrl] = useState<string | null>(null);
-  const [draft, setDraft] = useState<Draft | null>(null);
+  const [draft, setDraft] = useState<Draft | null>(initialResume);
+  const [participants, setParticipants] = useState(initialResume?.participants ?? "");
+  const [goal, setGoal] = useState(initialResume?.goal ?? "");
+  const [estimateOpen, setEstimateOpen] = useState(Boolean(initialResume?.participants || initialResume?.goal));
+  const [usingLast, setUsingLast] = useState(false);
   const [formEpoch, setFormEpoch] = useState(0);
   const [awayCode, setAwayCode] = useState<string | null>(null);
 
   useEffect(() => {
+    if (initialResume) return;
     const saved = readSaved();
     if (saved) {
       setDraft(saved.draft);
       setSport(saved.draft.sport);
       setSportOther(saved.draft.sportOther);
       setConsent(saved.draft.consent);
+      setParticipants(saved.draft.participants || "");
+      setGoal(saved.draft.goal || "");
+    }
+    const last = readLastEstimate();
+    if (last && !saved?.draft.participants && !saved?.draft.goal) {
+      setParticipants(last.participants);
+      setGoal(last.goal);
+      setUsingLast(true);
+      setEstimateOpen(true);
     }
     if (window.location.hash === "#quote" && saved) {
       setThanksName(saved.firstName);
@@ -185,6 +236,22 @@ export function ApplyForm({ sports, sportsError }: { sports: SportChoice[]; spor
       cancelAnimationFrame(second);
     };
   }, [awayCode]);
+
+  async function noticeResume(email: string) {
+    if (!resumeEmails) return;
+    const trimmed = email.trim();
+    if (!trimmed.includes("@")) return;
+    setResumeNote(true);
+    try {
+      await fetch("/api/apply/resume", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ email: trimmed }),
+      });
+    } catch {
+      /* The note stays the same whether or not a letter went out. */
+    }
+  }
 
   async function onSubmit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -264,6 +331,11 @@ export function ApplyForm({ sports, sportsError }: { sports: SportChoice[]; spor
         };
         setDraft(savedQuote.draft);
         sessionStorage.setItem(STORAGE_KEY, JSON.stringify(savedQuote));
+        const savedParticipants = String(form.get("participants") || "");
+        const savedGoal = String(form.get("goal") || "");
+        if (savedParticipants && savedGoal) {
+          localStorage.setItem(LAST_ESTIMATE_KEY, JSON.stringify({ participants: savedParticipants, goal: savedGoal }));
+        }
         if (window.location.hash !== "#quote") {
           window.history.replaceState({ ssf: "form" }, "", "/#apply");
           window.history.pushState({ ssf: "quote" }, "", "/#quote");
@@ -305,8 +377,48 @@ export function ApplyForm({ sports, sportsError }: { sports: SportChoice[]; spor
   if (done === "already") {
     return (
       <div className="card quote-card" id="apply">
-        <h2>We already have this quote</h2>
-        <p>This email already has a quote. Use Start my fundraiser in that email.</p>
+        {resumeEmails ? <p id="resume-note">{resumeFoundNote()}</p> : null}
+        <ShelfNote />
+        <button
+          type="button"
+          className="btn btn-navy"
+          onClick={() => {
+            void noticeResume(thanksEmail);
+            setDone(null);
+            requestAnimationFrame(scrollToApply);
+          }}
+        >
+          Start my fundraiser
+        </button>
+        <p>
+          <button
+            type="button"
+            className="text-button"
+            onClick={() => {
+              setDraft((current) => ({
+                firstName: current?.firstName || thanksName,
+                lastName: current?.lastName || "",
+                email: "",
+                phone: current?.phone || "",
+                team: current?.team || "",
+                sport,
+                sportOther,
+                city: current?.city || "",
+                postal: current?.postal || "",
+                participants,
+                goal,
+                howHeard: current?.howHeard || "",
+                consent,
+              }));
+              setResumeNote(false);
+              setDone(null);
+              setFormEpoch((value) => value + 1);
+              requestAnimationFrame(scrollToApply);
+            }}
+          >
+            Not you? Use a different email.
+          </button>
+        </p>
       </div>
     );
   }
@@ -328,7 +440,17 @@ export function ApplyForm({ sports, sportsError }: { sports: SportChoice[]; spor
         </div>
       </div>
       <RequiredLabel htmlFor="email">Email</RequiredLabel>
-      <input id="email" name="email" type="email" autoComplete="email" required aria-required="true" defaultValue={draft?.email || ""} />
+      <input
+        id="email"
+        name="email"
+        type="email"
+        autoComplete="email"
+        required
+        aria-required="true"
+        defaultValue={draft?.email || ""}
+        onBlur={(event) => { void noticeResume(event.currentTarget.value); }}
+      />
+      {resumeEmails && resumeNote ? <p className="fine" id="resume-note">{resumeFoundNote()}</p> : null}
       <label htmlFor="phone">Phone <span className="fine">(optional)</span></label>
       <input id="phone" name="phone" type="tel" autoComplete="tel" defaultValue={draft?.phone || ""} />
       <RequiredLabel htmlFor="team">Team, Association or Club name</RequiredLabel>
@@ -360,20 +482,42 @@ export function ApplyForm({ sports, sportsError }: { sports: SportChoice[]; spor
         </div>
         <div>
           <RequiredLabel htmlFor="postal">Postal code</RequiredLabel>
-          <input id="postal" name="postal" autoComplete="postal-code" placeholder="T0M 1X0" required aria-required="true" aria-describedby="postal-hint" defaultValue={draft?.postal || ""} />
+          <input id="postal" name="postal" autoComplete="postal-code" required aria-required="true" aria-describedby="postal-hint" defaultValue={draft?.postal || ""} />
           <p id="postal-hint" className="fine">{postalFieldHint()}</p>
         </div>
       </div>
-      <div className="row two">
-        <div>
-          <RequiredLabel htmlFor="participants">Number of participants</RequiredLabel>
-          <input id="participants" name="participants" inputMode="numeric" min={1} max={200} step={1} required aria-required="true" defaultValue={draft?.participants || ""} />
-        </div>
-        <div>
-          <RequiredLabel htmlFor="goal">Goal your group keeps ($)</RequiredLabel>
-          <input id="goal" name="goal" inputMode="decimal" min={100} required aria-required="true" defaultValue={draft?.goal || ""} />
-        </div>
+      <div className="estimate-optional">
+        <button type="button" className="btn btn-ghost" aria-expanded={estimateOpen} aria-controls="estimate-fields" onClick={() => setEstimateOpen((open) => !open)}>
+          See my estimate
+        </button>
+        {usingLast ? (
+          <p className="fine" id="last-estimate-note">
+            Using your last estimate — <button type="button" className="text-button" onClick={() => { setEstimateOpen(true); setUsingLast(false); document.getElementById("goal")?.focus(); }}>change</button>
+          </p>
+        ) : null}
+        {estimateOpen ? (
+          <div id="estimate-fields">
+            <h3>Calculate your fundraiser</h3>
+            <p className="fine">Optional. You can start without this.</p>
+            <div className="row two">
+              <div>
+                <label htmlFor="participants">Number of participants</label>
+                <input id="participants" name="participants" inputMode="numeric" min={1} max={200} step={1} value={participants} onChange={(event) => setParticipants(event.target.value)} />
+              </div>
+              <div>
+                <label htmlFor="goal">Goal your group keeps ($)</label>
+                <input id="goal" name="goal" inputMode="decimal" min={100} value={goal} onChange={(event) => setGoal(event.target.value)} />
+              </div>
+            </div>
+          </div>
+        ) : (
+          <>
+            <input type="hidden" name="participants" value={participants} />
+            <input type="hidden" name="goal" value={goal} />
+          </>
+        )}
       </div>
+      <ShelfNote />
       <label htmlFor="howHeard">How did you hear about us?</label>
       <select id="howHeard" name="howHeard" defaultValue={draft?.howHeard || ""}>
         <option value="">Select an option</option>
@@ -389,7 +533,7 @@ export function ApplyForm({ sports, sportsError }: { sports: SportChoice[]; spor
       </div>
       {error ? <div className="alert error" role="status">{error}</div> : null}
       <button className="btn btn-navy" type="submit" disabled={pending || sportsError}>
-        {pending ? "Calculating…" : "See my estimate"}
+        {pending ? "Saving…" : "Start my fundraiser"}
       </button>
       <p className="fine">Your information is saved to Sweet Success and used to set up the fundraiser. It is not sold. The updates box starts unchecked.</p>
     </form>

@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { formatUserDate } from "@/lib/dates";
 import { formatTeamCad } from "@/lib/money";
 
@@ -56,9 +57,7 @@ export function AdminApplicationsTable({ rows }: { rows: ApplicationRow[] }) {
                     <button className="btn btn-navy" type="submit">Create campaign</button>
                   </form>
                 </details>
-                <form action={`/api/admin/applications/${row.organizerId}/decline`} method="post" style={{ marginTop: 8 }}>
-                  <button className="btn btn-ghost" type="submit">Decline</button>
-                </form>
+                <Link className="btn btn-ghost" href={`/admin/applications/${row.organizerId}/decline`} style={{ marginTop: 8 }}>Decline</Link>
               </td>
             </tr>
           ))}

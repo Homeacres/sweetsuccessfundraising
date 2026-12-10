@@ -55,6 +55,7 @@ export async function sendApprovedPack(organizerId: string, windowLabel: string)
     teamName: team,
     startWindow: windowLabel,
     dashboardUrl: links.dashboardUrl,
+    customizeUrl: links.customizeUrl,
     unsubscribeUrl: links.unsubscribeUrl,
     sport: data.sport,
   }));

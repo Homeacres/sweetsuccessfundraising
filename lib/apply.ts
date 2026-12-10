@@ -5,7 +5,7 @@ import { loadPostalAreas } from "@/lib/postal-areas";
 import { formatServedCode, IMPLIED_WAITLIST_CONSENT } from "@/lib/waitlist-copy";
 import { prospectActionUrls, prospectReplyTo } from "@/lib/email/prospect";
 import { applyEmailsWillSend, deliverApplyNotices, planApplicantNotices, type ApplyNotice } from "@/lib/apply-email";
-import { parseParticipantCount, resolveOrganizerSport, SPORT_LIST_ERROR, sportListUnavailable } from "@/lib/apply-sport";
+import { resolveApplyEstimate, resolveOrganizerSport, SPORT_LIST_ERROR, sportListUnavailable } from "@/lib/apply-sport";
 import { bagEstimate, type BagEstimate } from "@/lib/estimate";
 import { dollarsToCents } from "@/lib/money";
 import { listSports } from "@/lib/catalog";
@@ -35,6 +35,11 @@ export type ApplyResult =
 
 /** A retry of the same estimate inside this window reuses the saved row and does not send another quote. */
 export const QUOTE_REUSE_MS = 10 * 60 * 1000;
+
+/** Preview lets the same email submit again so the flow can be walked more than once. */
+export function repeatQuotesOpen(env: Record<string, string | undefined> = process.env): boolean {
+  return env.VERCEL_ENV === "preview";
+}
 
 export function sameRecentQuote(
   row: { created_at?: string | null; organization_name?: string | null; sport?: string | null; participant_count_estimate?: number | null; fundraising_goal_estimate_cad?: number | null },
@@ -73,6 +78,56 @@ export function parseApplyBody(body: unknown): ApplyInput | { error: string } {
   };
 }
 
+async function continueExistingQuote(
+  db: ReturnType<typeof supabaseAdmin>,
+  organizerId: string,
+  input: ApplyInput,
+  sport: string,
+  area: { postal: string; province: string | null; country: "CA" | "US" },
+  estimate: { count: number | null; goalDollars: number | null },
+  summary: BagEstimate | null,
+): Promise<ApplyResult> {
+  const { error } = await db.from("organizers").update({
+    first_name: input.firstName,
+    last_name: input.lastName,
+    phone: input.phone || null,
+    organization_name: input.team,
+    sport,
+    city: input.city || null,
+    province: area.province,
+    country: area.country,
+    postal_code: area.postal,
+    participant_count_estimate: estimate.count,
+    fundraising_goal_estimate_cad: estimate.goalDollars == null ? null : dollarsToCents(estimate.goalDollars),
+    how_heard: input.howHeard || null,
+    consent_optin: input.consent,
+    consent_at: input.consent ? new Date().toISOString() : null,
+    notes: `Postal code: ${formatPostal(area.postal)}`,
+  }).eq("organizer_id", organizerId);
+  if (error) throw error;
+  const links = prospectActionUrls(organizerId);
+  const notices = planApplicantNotices({
+    applicantEmail: input.email,
+    firstName: input.firstName,
+    lastName: input.lastName,
+    phone: input.phone,
+    team: input.team,
+    sport,
+    city: input.city,
+    postal: formatPostal(area.postal),
+    participants: estimate.count,
+    goalDollars: estimate.goalDollars,
+    howHeard: input.howHeard,
+    consent: input.consent,
+    summary,
+    env: process.env,
+    startUrl: links?.startUrl,
+    unsubscribeUrl: links?.unsubscribeUrl,
+    replyTo: prospectReplyTo(organizerId),
+  });
+  return { ok: true, emailed: notices.length > 0 && applyEmailsWillSend(process.env), summary, startUrl: links?.startUrl ?? null, notices };
+}
+
 export async function submitApplication(input: ApplyInput): Promise<ApplyResult> {
   if (input.honeypot) return { ok: true, emailed: false, summary: null, startUrl: null };
 
@@ -80,13 +135,9 @@ export async function submitApplication(input: ApplyInput): Promise<ApplyResult>
   if (!isEmail(input.email)) return { ok: false, error: "Enter a valid email address.", status: 400 };
   if (input.phone && input.phone.length > 40) return { ok: false, error: "Phone number is too long.", status: 400 };
   if (!input.team) return { ok: false, error: "Enter your club or team name.", status: 400 };
-  const participants = parseParticipantCount(input.participants);
-  if (!participants.ok) return { ok: false, error: participants.error, status: 400 };
-  if (input.goalDollars == null || input.goalDollars < 100 || input.goalDollars > 1_000_000) {
-    return { ok: false, error: "Enter a goal of at least $100.", status: 400 };
-  }
-  const summary = bagEstimate(input.goalDollars, participants.count);
-  if (!summary) return { ok: false, error: "Enter a goal of at least $100.", status: 400 };
+  const estimate = resolveApplyEstimate(input.participants, input.goalDollars);
+  if (!estimate.ok) return { ok: false, error: estimate.error, status: 400 };
+  const summary = estimate.count != null && estimate.goalDollars != null ? bagEstimate(estimate.goalDollars, estimate.count) : null;
 
   let sports;
   let areas;
@@ -157,7 +208,10 @@ export async function submitApplication(input: ApplyInput): Promise<ApplyResult>
     .maybeSingle();
   if (existingError) throw existingError;
   if (existing) {
-    if (sameRecentQuote(existing, { team: input.team, participants: participants.count, goalDollars: input.goalDollars }, resolvedSport.sport)) {
+    if (repeatQuotesOpen()) {
+      return continueExistingQuote(db, existing.organizer_id, input, resolvedSport.sport, area, estimate, summary);
+    }
+    if (estimate.count != null && estimate.goalDollars != null && sameRecentQuote(existing, { team: input.team, participants: estimate.count, goalDollars: estimate.goalDollars }, resolvedSport.sport)) {
       const links = prospectActionUrls(existing.organizer_id);
       return { ok: true, emailed: false, summary, startUrl: links?.startUrl ?? null };
     }
@@ -176,8 +230,8 @@ export async function submitApplication(input: ApplyInput): Promise<ApplyResult>
     country: area.country,
     postal_code: area.postal,
     location_confirmed: false,
-    participant_count_estimate: participants.count,
-    fundraising_goal_estimate_cad: dollarsToCents(input.goalDollars),
+    participant_count_estimate: estimate.count,
+    fundraising_goal_estimate_cad: estimate.goalDollars == null ? null : dollarsToCents(estimate.goalDollars),
     how_heard: input.howHeard || null,
     consent_optin: input.consent,
     consent_at: input.consent ? new Date().toISOString() : null,
@@ -191,7 +245,10 @@ export async function submitApplication(input: ApplyInput): Promise<ApplyResult>
         .select("organizer_id, created_at, organization_name, sport, participant_count_estimate, fundraising_goal_estimate_cad")
         .eq("email", input.email)
         .maybeSingle();
-      if (raced && sameRecentQuote(raced, { team: input.team, participants: participants.count, goalDollars: input.goalDollars }, resolvedSport.sport)) {
+      if (raced && repeatQuotesOpen()) {
+        return continueExistingQuote(db, raced.organizer_id, input, resolvedSport.sport, area, estimate, summary);
+      }
+      if (raced && estimate.count != null && estimate.goalDollars != null && sameRecentQuote(raced, { team: input.team, participants: estimate.count, goalDollars: estimate.goalDollars }, resolvedSport.sport)) {
         const links = prospectActionUrls(raced.organizer_id);
         return { ok: true, emailed: false, summary, startUrl: links?.startUrl ?? null };
       }
@@ -210,8 +267,8 @@ export async function submitApplication(input: ApplyInput): Promise<ApplyResult>
     sport: resolvedSport.sport,
     city: input.city,
     postal: formatPostal(area.postal),
-    participants: participants.count,
-    goalDollars: input.goalDollars,
+    participants: estimate.count,
+    goalDollars: estimate.goalDollars,
     howHeard: input.howHeard,
     consent: input.consent,
     summary,

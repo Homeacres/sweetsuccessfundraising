@@ -62,7 +62,7 @@ export default async function LeaderboardPage({ params }: { params: Promise<{ pa
             {ranked.map((person, index) => (
               <tr key={person.id} className={person.id === me.cp_id ? "you" : undefined}>
                 <td>{index + 1}</td>
-                <td>{playerDisplayName(person.first, person.last, true)}{person.id === me.cp_id ? " · yours" : ""}</td>
+                <td>{playerDisplayName(person.first, person.last, false)}{person.id === me.cp_id ? " · yours" : ""}</td>
                 <td>{person.bags}</td>
               </tr>
             ))}

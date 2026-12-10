@@ -1,5 +1,7 @@
 import { todayInEdmonton } from "@/lib/dates";
-import { cashCountsForProduction, parseRemittanceDeadline, remittanceDeadlineDate } from "@/lib/remittance-deadline";
+import { campaignCloseDate, cashCountsForProduction } from "@/lib/remittance-deadline";
+import { flavourForSort } from "@/components/product-photos";
+import { HOUSE_CANDY_NAME, customerCandyName, packingCandyLabel } from "@/lib/team-labels";
 import { supabaseAdmin } from "@/lib/supabase/admin";
 
 export type PackLine = {
@@ -28,22 +30,15 @@ function nested<T>(value: T | T[] | null | undefined): T | null {
   return value ?? null;
 }
 
-/** Paid lines for the organizer, using the sport name and the bundle label. Never the source brand. */
+/** Paid lines for packing. The label is the team name with the house name in parentheses. */
 export async function packLines(campaignId: string): Promise<PackLine[]> {
   const db = supabaseAdmin();
-  const { data: campaign, error: campaignError } = await db.from("campaigns").select("sport, end_date").eq("campaign_id", campaignId).maybeSingle();
+  const { data: campaign, error: campaignError } = await db.from("campaigns").select("end_date, product_names").eq("campaign_id", campaignId).maybeSingle();
   if (campaignError) throw campaignError;
-  const { data: deadlineRow } = await db.from("platform_config").select("value").eq("key", "remittance_deadline").maybeSingle();
-  const deadline = remittanceDeadlineDate(parseRemittanceDeadline(deadlineRow?.value), campaign?.end_date ?? null);
-  const { data: sport } = campaign?.sport
-    ? await db.from("sports").select("sport_id").eq("sport_name", campaign.sport).maybeSingle()
-    : { data: null };
-  const names = new Map<string, string>();
-  if (sport?.sport_id) {
-    const { data: themed, error } = await db.from("sport_product_names").select("product_id, display_name").eq("sport_id", sport.sport_id);
-    if (error) throw error;
-    for (const row of themed ?? []) names.set(row.product_id, row.display_name);
-  }
+  const deadline = campaignCloseDate(campaign?.end_date ?? null);
+  const { data: productRows, error: productError } = await db.from("products").select("product_id, sort_order");
+  if (productError) throw productError;
+  const flavourByProduct = new Map((productRows ?? []).map((product) => [product.product_id, flavourForSort(product.sort_order)]));
 
   const lineSelect =
     "order_id, qty, product_id, from_mix_pack, bundle_offers(label), bag_types(code), orders!inner(campaign_id, buyer_name, buyer_email, buyer_phone, created_at, payment_status, payment_method, parent_remittances(paid_at)), campaign_participants!inner(cp_id, player_first_name, player_last_name)";
@@ -86,6 +81,9 @@ export async function packLines(campaignId: string): Promise<PackLine[]> {
     }
     const person = nested(row.campaign_participants) as { cp_id?: string; player_first_name?: string; player_last_name?: string } | null;
     const bag = nested(row.bag_types) as { code?: string } | null;
+    const flavour = flavourByProduct.get(row.product_id) ?? null;
+    const teamName = customerCandyName(campaign?.product_names, row.product_id, flavour);
+    const houseName = flavour ? HOUSE_CANDY_NAME[flavour] : "Freeze-dried candy";
     return {
       orderId: row.order_id,
       cpId: textOf(person?.cp_id),
@@ -95,7 +93,7 @@ export async function packLines(campaignId: string): Promise<PackLine[]> {
       buyerEmail: textOf(order?.buyer_email),
       buyerPhone: order?.buyer_phone ?? null,
       orderedAt: textOf(order?.created_at),
-      candyName: names.get(row.product_id) || "Freeze-dried candy",
+      candyName: packingCandyLabel(teamName, houseName),
       bagCode: textOf(bag?.code),
       bags: row.qty,
       mix: Boolean(row.from_mix_pack),

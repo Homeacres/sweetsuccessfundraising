@@ -11,10 +11,7 @@ export type IncomingLine = {
 const MAX_LINE_QTY = 500;
 const MAX_LINES = 80;
 
-/**
- * One mix pack is one bag of each active candy (the pilot has 3), so the
- * pack counts as that many bags and is priced on the standard ladder.
- */
+/** Lines for a pack that lists one bag of each given candy. The shop packs are chosen from flavours still for sale. */
 export function mixPackLines(
   cpId: string,
   productIds: string[],

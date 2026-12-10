@@ -1,4 +1,8 @@
-/** Finished-product photos from the old site. Keyed by products.sort_order. */
+/**
+ * Original uses the freeze-dried rainbow candy photo from the old site.
+ * Berry and Sour are sold out and have no photo.
+ * Sort order matches the three products: 1 Original, 2 Berry, 3 Sour.
+ */
 export type ProductPhoto = {
   src: string;
   alt: string;
@@ -6,38 +10,29 @@ export type ProductPhoto = {
   height: number;
 };
 
-const WIDTH = 935;
-const HEIGHT = 1247;
-
-export const fruitChewsPhoto: ProductPhoto = {
+export const originalPhoto: ProductPhoto = {
   src: "/photos/fruit-chews.jpg",
-  alt: "Bowl of colourful freeze-dried fruit chews",
-  width: WIDTH,
-  height: HEIGHT,
+  alt: "Original freeze-dried rainbow candy",
+  width: 935,
+  height: 1247,
 };
 
-export const spheresPhoto: ProductPhoto = {
-  src: "/photos/spheres.jpg",
-  alt: "Bowl of pastel freeze-dried candy spheres",
-  width: WIDTH,
-  height: HEIGHT,
-};
+export type FlavourBand = "original" | "berry" | "sour";
 
-export const bearsPhoto: ProductPhoto = {
-  src: "/photos/bears.jpg",
-  alt: "Bowl of colourful freeze-dried bears",
-  width: WIDTH,
-  height: HEIGHT,
-};
+/** Berry (2) and Sour (3) are sold out. */
+export function flavourSoldOut(sortOrder: number | null | undefined): boolean {
+  return sortOrder === 2 || sortOrder === 3;
+}
 
-const BY_SORT: Record<number, ProductPhoto> = {
-  1: fruitChewsPhoto,
-  2: spheresPhoto,
-  3: bearsPhoto,
-};
+export function flavourForSort(sortOrder: number | null | undefined): FlavourBand | null {
+  if (sortOrder === 1) return "original";
+  if (sortOrder === 2) return "berry";
+  if (sortOrder === 3) return "sour";
+  return null;
+}
 
-/** Unknown sort order keeps the card's no-photo layout. */
+/** Sold-out flavours and unknown sort orders keep the card's no-photo layout. */
 export function productPhotoForSort(sortOrder: number | null | undefined): ProductPhoto | null {
-  if (typeof sortOrder !== "number") return null;
-  return BY_SORT[sortOrder] ?? null;
+  if (sortOrder === 1) return originalPhoto;
+  return null;
 }

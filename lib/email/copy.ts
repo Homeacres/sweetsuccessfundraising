@@ -55,11 +55,11 @@ export function applicationAdminEmail(input: {
   sport: string;
   city: string;
   postal: string;
-  participants: number;
-  goalDollars: number;
+  participants: number | null;
+  goalDollars: number | null;
   howHeard: string;
   consent: boolean;
-  summary: BagEstimate;
+  summary: BagEstimate | null;
 }): ApplyEmail {
   const rows: [string, string][] = [
     ["Name", `${input.firstName} ${input.lastName}`],
@@ -69,11 +69,11 @@ export function applicationAdminEmail(input: {
     ["Sport", input.sport],
     ["City", input.city || "—"],
     ["Postal code", input.postal],
-    ["Participants", String(input.participants)],
-    ["Goal", formatTeamCad(Math.round(input.goalDollars) * 100)],
+    ["Participants", input.participants == null ? "—" : String(input.participants)],
+    ["Goal", input.goalDollars == null ? "—" : formatTeamCad(Math.round(input.goalDollars) * 100)],
     ["Heard about us", input.howHeard || "—"],
     ["CASL consent", input.consent ? "Yes" : "No"],
-    ["Estimate", estimatePlain(input.summary)],
+    ["Estimate", input.summary ? estimatePlain(input.summary) : "—"],
   ];
   const text = rows.map(([label, value]) => `${label}: ${value}`).join("\n");
   const htmlRows = rows
@@ -94,24 +94,75 @@ function estimatePlain(summary: BagEstimate): string {
 export function applicationApplicantEmail(input: {
   firstName: string;
   team: string;
-  summary: BagEstimate;
-  startUrl?: string;
-  unsubscribeUrl?: string;
+  summary: BagEstimate | null;
+  startUrl: string;
+  unsubscribeUrl: string;
   replyTo?: string | null;
   sport?: string;
 }): ApplyEmail {
+  if (!input.startUrl || !input.unsubscribeUrl) {
+    throw new Error("Applicant email needs a start link and an unsubscribe link");
+  }
+  if (!input.summary) {
+    const text = `Hi ${input.firstName},\n\nThanks for reaching out about a fundraiser for ${input.team}.\n\nStart my fundraiser: ${input.startUrl}\n\nThe Sweet Success Family`;
+    const html = `<p>Hi ${escapeHtml(input.firstName)},</p><p>Thanks for reaching out about a fundraiser for ${escapeHtml(input.team)}.</p><p><a href="${escapeHtml(input.startUrl)}">Start my fundraiser</a></p><p>The Sweet Success Family</p>`;
+    const wrapped = shell("Your fundraiser", html, text);
+    return { subject: `Your ${input.team} fundraiser`, ...wrapped, headers: input.replyTo ? { "Reply-To": input.replyTo } : undefined };
+  }
   const mail = prospectQuoteEmail(
     prospectFields({
       firstName: input.firstName,
       teamName: input.team,
       summary: input.summary,
-      startUrl: input.startUrl || "https://example.com/o/start",
-      unsubscribeUrl: input.unsubscribeUrl || "https://example.com/o/unsubscribe",
+      startUrl: input.startUrl,
+      unsubscribeUrl: input.unsubscribeUrl,
       sport: input.sport,
     }),
     input.replyTo,
   );
   return { subject: mail.subject, html: mail.html, text: mail.text, headers: mail.headers };
+}
+
+/** Safe email image. Pages may use the data URL. Mail only gets an https PNG route. */
+export function emailBadgeMarkup(url: string | null | undefined): string {
+  if (!url || url.startsWith("data:") || !(url.startsWith("https://") || url.startsWith("http://"))) return "";
+  return `<p><img src="${escapeHtml(url)}" alt="Team badge" width="112" height="112" style="border-radius:50%;" /></p>`;
+}
+
+export function supporterLinkEmail(input: {
+  firstName: string;
+  participantName: string;
+  url: string;
+  candyNames?: string[];
+  badgeUrl?: string | null;
+  replyTo?: string;
+}): ApplyEmail {
+  const names = (input.candyNames ?? []).filter(Boolean);
+  const nameLine = names.length ? `[PLACEHOLDER — CORA] The candies: ${names.join(", ")}` : "";
+  const badge = emailBadgeMarkup(input.badgeUrl);
+  const text = `[PLACEHOLDER — CORA]
+
+Hi ${input.firstName},
+
+${input.participantName} is signed up. Share this link with supporters:
+
+${input.url}
+${nameLine ? `\n${nameLine}\n` : ""}
+The Sweet Success Family`;
+  const html = `<p>[PLACEHOLDER — CORA]</p><p>Hi ${escapeHtml(input.firstName)},</p><p>${escapeHtml(input.participantName)} is signed up. Share this link with supporters:</p>${badge}<p><a href="${escapeHtml(input.url)}">${escapeHtml(input.url)}</a></p>${nameLine ? `<p>${escapeHtml(nameLine)}</p>` : ""}<p>The Sweet Success Family</p>`;
+  const wrapped = shell("Your participant's supporter link", html, text);
+  return {
+    subject: "[PLACEHOLDER — CORA] Your participant's supporter link",
+    ...wrapped,
+    headers: { "Reply-To": input.replyTo || "hello@sweetsuccessfundraising.com" },
+  };
+}
+
+export function resumeEstimateEmail(input: { firstName: string; url: string }): ApplyEmail {
+  const text = `[PLACEHOLDER — CORA]\n\nHi ${input.firstName},\n\nWe found your earlier estimate. This link works for 24 hours and can be used once:\n${input.url}\n\nThe Sweet Success Family`;
+  const html = `<p>[PLACEHOLDER — CORA]</p><p>Hi ${escapeHtml(input.firstName)},</p><p>We found your earlier estimate. This link works for 24 hours and can be used once:</p><p><a href="${escapeHtml(input.url)}">${escapeHtml(input.url)}</a></p><p>The Sweet Success Family</p>`;
+  const wrapped = shell("Pick up your estimate", html, text);
+  return { subject: "[PLACEHOLDER — CORA] Pick up your fundraiser estimate", ...wrapped };
 }
 
 export function outOfAreaAdminEmail(input: {

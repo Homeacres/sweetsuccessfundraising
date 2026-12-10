@@ -224,7 +224,7 @@ export function recipientsFor(
     };
     if (isUnguessableToken(person.share_token)) {
       current.supporterLinks.push({
-        name: playerDisplayName(person.player_first_name, person.player_last_name, true),
+        name: playerDisplayName(person.player_first_name, person.player_last_name, false),
         url: `${appUrl()}${supporterShopPath(person.share_token)}`,
       });
     }

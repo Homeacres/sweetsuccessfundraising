@@ -1,4 +1,5 @@
 import { activityLine } from "@/lib/email/activity-lines";
+import { replyToAddress } from "@/lib/email/reply-to";
 import { appUrl } from "@/lib/env";
 import { organizerActionSecret, signOrganizerAction } from "@/lib/organizer-token";
 import { prospectFields, type ProspectFields } from "@/lib/quote-copy";
@@ -10,6 +11,9 @@ export const BAG_ARRIVAL =
   "We deliver your whole order to you, ready for your group's personal touch. Add your own labels, then hand them out.";
 
 export const SIGN_OFF_NAME = "The Sweet Success Family";
+
+/** New confirmation step. Wording is waiting on CORA. */
+export const DESIGN_BADGE_STEP = "[PLACEHOLDER — CORA] Design your team badge and name your candy";
 
 export const DEFAULT_INBOUND_REPLY_DOMAIN = "team.sweetsuccessfundraising.com";
 
@@ -30,7 +34,7 @@ export function inboundEmailEnabled(env: Record<string, string | undefined> = pr
 /** Shared team inbox. Only when inbound email is on. Otherwise no Reply-To header. */
 export function prospectReplyTo(_organizerId: string, env: Record<string, string | undefined> = process.env): string | null {
   if (!inboundEmailEnabled(env)) return null;
-  return `hello@${inboundReplyDomain(env)}`;
+  return replyToAddress(env);
 }
 
 export type ProspectLinks = {
@@ -41,6 +45,7 @@ export type ProspectLinks = {
   dashboardUrl: string;
   windowsUrl: string;
   acceptUrl: string;
+  customizeUrl: string;
 };
 
 export function prospectActionUrls(organizerId: string, env: Record<string, string | undefined> = process.env): ProspectLinks | null {
@@ -55,6 +60,7 @@ export function prospectActionUrls(organizerId: string, env: Record<string, stri
     dashboardUrl: `${origin}/o/dashboard/${signOrganizerAction(organizerId, "dashboard", secret)}`,
     windowsUrl: `${origin}/o/window/${signOrganizerAction(organizerId, "windows", secret)}`,
     acceptUrl: `${origin}/o/window/${signOrganizerAction(organizerId, "accept", secret)}`,
+    customizeUrl: `${origin}/o/customize/${signOrganizerAction(organizerId, "customize", secret)}`,
   };
 }
 

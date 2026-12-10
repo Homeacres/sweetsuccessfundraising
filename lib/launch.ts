@@ -3,7 +3,7 @@ export const COUNTDOWN_INTERVAL_DAYS = 7;
 export const COUNTDOWN_FINAL_DAYS = 3;
 export const LIVE_MAIL_INTERVAL_DAYS = 7;
 
-export const LEADERBOARD_OPT_IN_LABEL = "OK to show my participant's first name and last initial in group updates";
+export const LEADERBOARD_OPT_IN_LABEL = "OK to show my participant's name in group updates";
 
 export function requestTurnaroundText(env: Record<string, string | undefined> = process.env): string {
   const value = (env.REQUEST_TURNAROUND_TEXT || "shortly").trim();
