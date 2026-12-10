@@ -33,6 +33,8 @@ export type ParentLinkCandidate = {
   start: string | null;
   end: string | null;
   status: string;
+  candyNames?: string[];
+  badgeUrl?: string | null;
 };
 
 /** Due campaigns only, and never a participant who already has a sent log row. */

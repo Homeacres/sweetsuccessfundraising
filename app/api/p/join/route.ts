@@ -25,7 +25,7 @@ export async function POST(request: Request) {
   if (!email || !parentFirst || !parentLast || !participant.first || !participant.last) redirect(`/p/join/${token}`);
 
   const db = supabaseAdmin();
-  const { data: campaign } = await db.from("campaigns").select("campaign_id, start_date, end_date, status").eq("organizer_id", parsed.organizerId).order("created_at", { ascending: true }).limit(1);
+  const { data: campaign } = await db.from("campaigns").select("campaign_id, start_date, end_date, status, product_names, badge_preview").eq("organizer_id", parsed.organizerId).order("created_at", { ascending: true }).limit(1);
   const campaignRow = campaign?.[0];
   const campaignId = campaignRow?.campaign_id;
   if (!campaignId) redirect(`/p/join/${token}`);
@@ -69,6 +69,9 @@ export async function POST(request: Request) {
         start: campaignRow?.start_date ?? null,
         end: campaignRow?.end_date ?? null,
         status: String(campaignRow?.status || ""),
+        campaignId,
+        productNames: campaignRow?.product_names,
+        badgePreview: campaignRow?.badge_preview,
       });
     } catch (error) {
       console.error("supporter link email failed", error instanceof Error ? error.message : "error");

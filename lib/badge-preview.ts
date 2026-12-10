@@ -26,6 +26,19 @@ export function parseBadgePreview(raw: unknown): { ok: true; dataUrl: string } |
   return { ok: true, dataUrl: PREFIX + b64 };
 }
 
+/** Bytes for the public PNG route. Null when the stored value is not a PNG data URL. */
+export function badgePreviewBytes(raw: unknown): Buffer | null {
+  const parsed = parseBadgePreview(raw);
+  if (!parsed.ok) return null;
+  return Buffer.from(parsed.dataUrl.slice(PREFIX.length), "base64");
+}
+
+/** Absolute PNG URL for email. Empty when there is no saved badge. */
+export function emailBadgeUrl(origin: string, campaignId: string, preview: unknown): string | null {
+  if (!badgePreviewBytes(preview)) return null;
+  return `${origin.replace(/\/$/, "")}/api/badge/preview/${campaignId}`;
+}
+
 /** The first order freezes the preview. The same rule as product names. */
 export function decideBadgePreview(orderCount: number, raw: unknown): BadgePreviewDecision {
   if (productNamesLocked(orderCount)) return { ok: false, status: 409, code: "rename_locked" };

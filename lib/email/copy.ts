@@ -123,12 +123,23 @@ export function applicationApplicantEmail(input: {
   return { subject: mail.subject, html: mail.html, text: mail.text, headers: mail.headers };
 }
 
+/** Safe email image. Pages may use the data URL. Mail only gets an https PNG route. */
+export function emailBadgeMarkup(url: string | null | undefined): string {
+  if (!url || url.startsWith("data:") || !(url.startsWith("https://") || url.startsWith("http://"))) return "";
+  return `<p><img src="${escapeHtml(url)}" alt="Team badge" width="112" height="112" style="border-radius:50%;" /></p>`;
+}
+
 export function supporterLinkEmail(input: {
   firstName: string;
   participantName: string;
   url: string;
+  candyNames?: string[];
+  badgeUrl?: string | null;
   replyTo?: string;
 }): ApplyEmail {
+  const names = (input.candyNames ?? []).filter(Boolean);
+  const nameLine = names.length ? `[PLACEHOLDER — CORA] The candies: ${names.join(", ")}` : "";
+  const badge = emailBadgeMarkup(input.badgeUrl);
   const text = `[PLACEHOLDER — CORA]
 
 Hi ${input.firstName},
@@ -136,9 +147,9 @@ Hi ${input.firstName},
 ${input.participantName} is signed up. Share this link with supporters:
 
 ${input.url}
-
+${nameLine ? `\n${nameLine}\n` : ""}
 The Sweet Success Family`;
-  const html = `<p>[PLACEHOLDER — CORA]</p><p>Hi ${escapeHtml(input.firstName)},</p><p>${escapeHtml(input.participantName)} is signed up. Share this link with supporters:</p><p><a href="${escapeHtml(input.url)}">${escapeHtml(input.url)}</a></p><p>The Sweet Success Family</p>`;
+  const html = `<p>[PLACEHOLDER — CORA]</p><p>Hi ${escapeHtml(input.firstName)},</p><p>${escapeHtml(input.participantName)} is signed up. Share this link with supporters:</p>${badge}<p><a href="${escapeHtml(input.url)}">${escapeHtml(input.url)}</a></p>${nameLine ? `<p>${escapeHtml(nameLine)}</p>` : ""}<p>The Sweet Success Family</p>`;
   const wrapped = shell("Your participant's supporter link", html, text);
   return {
     subject: "[PLACEHOLDER — CORA] Your participant's supporter link",

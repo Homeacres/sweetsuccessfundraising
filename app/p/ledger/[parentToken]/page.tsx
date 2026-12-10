@@ -1,5 +1,6 @@
 import { CopyLink } from "@/components/CopyLink";
 import { Shop } from "@/components/Shop";
+import { TeamBadge } from "@/components/TeamBadge";
 import { shopBundles, shopCatalog } from "@/lib/catalog";
 import { formatUserDate, todayInEdmonton } from "@/lib/dates";
 import { appUrl, supabaseConfigured } from "@/lib/env";
@@ -71,7 +72,7 @@ export default async function LedgerPage({
   const [familyRes, shareRes, campaignRes, configRes] = await Promise.all([
     db.from("families").select("parent_first_name, parent_last_name").eq("family_id", ledger.family_id).maybeSingle(),
     db.from("campaign_participants").select("share_token").eq("cp_id", ledger.cp_id).maybeSingle(),
-    db.from("campaigns").select("campaign_name, sport, status, start_date, end_date, product_names").eq("campaign_id", ledger.campaign_id).maybeSingle(),
+    db.from("campaigns").select("campaign_id, campaign_name, sport, status, start_date, end_date, product_names, badge_preview").eq("campaign_id", ledger.campaign_id).maybeSingle(),
     db.from("platform_config").select("value").eq("key", "leaderboard_cash_counting").maybeSingle(),
   ]);
   const parentName = `${familyRes.data?.parent_first_name || ""} ${familyRes.data?.parent_last_name || ""}`.trim() || "Parent";
@@ -94,6 +95,8 @@ export default async function LedgerPage({
       <p className="kicker">Parent ledger</p>
       <h1>{ledger.player_first_name}</h1>
       <p className="muted">{campaign?.campaign_name}. Only you and Sweet Success can see these orders.</p>
+      {campaign ? <TeamBadge name={campaign.campaign_name} preview={campaign.badge_preview} /> : null}
+      {catalog ? <p>{withCustomerCandyNames(catalog.products, campaign?.product_names).map((product) => product.displayName).filter(Boolean).join(" · ")}</p> : null}
       {notice ? <div className="alert" role="status">{notice}</div> : null}
       <p><a href={`/l/${parentToken}`}>Private leaderboard</a></p>
       {shareToken ? <CopyLink label="Link to share with supporters" href={`${origin}${supporterShopPath(shareToken)}`} /> : null}
@@ -190,6 +193,7 @@ export default async function LedgerPage({
             players={[{ cpId: "parent-order", name: ledger.player_first_name }]}
             initialCpId="parent-order"
             products={withCustomerCandyNames(catalog.products, campaign?.product_names)}
+            badgePreview={campaign.badge_preview}
             bags={catalog.bags.map((bag) => ({
               bagTypeId: bag.bagTypeId,
               code: bag.code,

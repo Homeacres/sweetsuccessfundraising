@@ -1,6 +1,7 @@
 import { ConfirmRequestForm } from "@/components/ConfirmRequestForm";
 import { CopyLink } from "@/components/CopyLink";
 import { ParticipantNameFields } from "@/components/ParticipantNameFields";
+import { TeamBadge } from "@/components/TeamBadge";
 import { confirmSuccessCopy } from "@/lib/confirm-copy";
 import { LEADERBOARD_OPT_IN_LABEL, requestTurnaroundText } from "@/lib/launch";
 import { starSellerLine } from "@/lib/standings";
@@ -124,10 +125,12 @@ export function ParentSignupDone(props: {
   );
 }
 
-export function ParentSignupForm(props: { team: string; token: string }) {
+export function ParentSignupForm(props: { team: string; token: string; badgePreview?: string | null; candyNames?: string[] }) {
   return (
     <main className="page wrap">
       <h1>Sign up your participant</h1>
+      <TeamBadge name={props.team} preview={props.badgePreview} />
+      {props.candyNames && props.candyNames.length > 0 ? <p>{props.candyNames.join(" · ")}</p> : null}
       <p className="sub">Register one participant for {props.team}.</p>
       <form method="post" action="/api/p/join" className="panel">
         <input type="hidden" name="token" value={props.token} />
@@ -164,6 +167,8 @@ export function TeamDashboardView(props: {
   overallStars: string[];
   roster: { name: string; href: string }[];
   customizeHref?: string;
+  badgePreview?: string | null;
+  candyNames?: string[];
 }) {
   const period = starSellerLine("Star sellers since our last update", props.periodStars);
   const overall = starSellerLine("Top sellers so far", props.overallStars);
@@ -178,6 +183,8 @@ export function TeamDashboardView(props: {
     <main className="page wrap">
       <p className="kicker">Team dashboard</p>
       <h1>{props.team}</h1>
+      <TeamBadge name={props.team} preview={props.badgePreview} />
+      {props.candyNames && props.candyNames.length > 0 ? <p>{props.candyNames.join(" · ")}</p> : null}
       {props.customizeHref ? <p><a className="btn btn-navy" href={props.customizeHref}>Name your candy and badge</a></p> : null}
       <p>{props.startLabel} to {props.endLabel}</p>
       <p>{props.phase === "open" || props.phase === "after" ? props.progress : "Selling has not started."}</p>

@@ -5,6 +5,9 @@ import { sendEmail, sentLogStatus } from "@/lib/email/send";
 import { declineSendEnv } from "@/lib/decline-application";
 import { todayInEdmonton } from "@/lib/dates";
 import { appUrl } from "@/lib/env";
+import { emailBadgeUrl } from "@/lib/badge-preview";
+import { flavourForSort } from "@/components/product-photos";
+import { customerCandyName } from "@/lib/team-labels";
 import { supporterShopPath } from "@/lib/roster";
 import {
   dispatchParentLinks,
@@ -13,7 +16,7 @@ import {
 } from "@/lib/parent-link";
 
 type FamilyJoin = { parent_email?: string | null; parent_first_name?: string | null } | { parent_email?: string | null; parent_first_name?: string | null }[] | null;
-type CampaignJoin = { start_date?: string | null; end_date?: string | null; status?: string | null } | { start_date?: string | null; end_date?: string | null; status?: string | null }[] | null;
+type CampaignJoin = { campaign_id?: string; start_date?: string | null; end_date?: string | null; status?: string | null; product_names?: unknown; badge_preview?: string | null } | { campaign_id?: string; start_date?: string | null; end_date?: string | null; status?: string | null; product_names?: unknown; badge_preview?: string | null }[] | null;
 
 function one<T>(value: T | T[] | null | undefined): T | null {
   if (Array.isArray(value)) return value[0] ?? null;
@@ -26,6 +29,8 @@ export async function deliverParentLink(input: {
   parentFirst: string;
   participantName: string;
   url: string;
+  candyNames?: string[];
+  badgeUrl?: string | null;
 }): Promise<boolean> {
   if (!process.env.RESEND_API_KEY?.trim() || !process.env.RESEND_FROM?.trim()) {
     console.error("supporter link email skipped: mail is not configured");
@@ -40,6 +45,8 @@ export async function deliverParentLink(input: {
     firstName: input.parentFirst,
     participantName: input.participantName,
     url: input.url,
+    candyNames: input.candyNames,
+    badgeUrl: input.badgeUrl,
     replyTo: replyToAddress(process.env),
   });
   const previous = {
@@ -95,10 +102,16 @@ export async function sendParentLinkIfDue(input: {
   start: string | null;
   end: string | null;
   status: string;
+  campaignId?: string;
+  productNames?: unknown;
+  badgePreview?: unknown;
   today?: string;
 }): Promise<boolean> {
   const today = input.today || todayInEdmonton();
   const already = await alreadySentIds();
+  const labels = input.campaignId
+    ? await fundraiserLabels(input.campaignId, input.productNames, input.badgePreview)
+    : { candyNames: [] as string[], badgeUrl: null };
   const { sent } = await dispatchParentLinks({
     today,
     rows: [{
@@ -110,6 +123,8 @@ export async function sendParentLinkIfDue(input: {
       start: input.start,
       end: input.end,
       status: input.status,
+      candyNames: labels.candyNames,
+      badgeUrl: labels.badgeUrl,
     }],
     alreadySent: already,
     send: async (row) => {
@@ -118,6 +133,8 @@ export async function sendParentLinkIfDue(input: {
         parentFirst: row.parentFirst,
         participantName: row.participantName,
         url: `${appUrl()}${supporterShopPath(row.shareToken)}`,
+        candyNames: row.candyNames,
+        badgeUrl: row.badgeUrl,
       });
       if (ok) await logSent(row, null);
       return ok;
@@ -130,12 +147,16 @@ export async function sendDueParentLinkEmails(today = todayInEdmonton()): Promis
   const db = supabaseAdmin();
   const { data, error } = await db
     .from("campaign_participants")
-    .select("cp_id, player_first_name, player_last_name, share_token, families(parent_email, parent_first_name), campaigns(start_date, end_date, status)");
+    .select("cp_id, player_first_name, player_last_name, share_token, families(parent_email, parent_first_name), campaigns(campaign_id, start_date, end_date, status, product_names, badge_preview)");
   if (error) throw new Error(error.message);
+  const products = await activeProducts();
   const rows: ParentLinkCandidate[] = [];
   for (const person of data ?? []) {
     const family = one(person.families as FamilyJoin);
     const campaign = one(person.campaigns as CampaignJoin);
+    const labels = campaign?.campaign_id
+      ? labelsFrom(products, campaign.campaign_id, campaign.product_names, campaign.badge_preview)
+      : { candyNames: [] as string[], badgeUrl: null };
     rows.push({
       cpId: person.cp_id,
       shareToken: person.share_token || "",
@@ -145,6 +166,8 @@ export async function sendDueParentLinkEmails(today = todayInEdmonton()): Promis
       start: campaign?.start_date ?? null,
       end: campaign?.end_date ?? null,
       status: String(campaign?.status || ""),
+      candyNames: labels.candyNames,
+      badgeUrl: labels.badgeUrl,
     });
   }
   const already = await alreadySentIds();
@@ -159,6 +182,8 @@ export async function sendDueParentLinkEmails(today = todayInEdmonton()): Promis
           parentFirst: row.parentFirst,
           participantName: row.participantName,
           url: `${appUrl()}${supporterShopPath(row.shareToken)}`,
+        candyNames: row.candyNames,
+        badgeUrl: row.badgeUrl,
         });
         if (ok) await logSent(row, null);
         return ok;
@@ -168,4 +193,26 @@ export async function sendDueParentLinkEmails(today = todayInEdmonton()): Promis
       }
     },
   });
+}
+
+type ProductRow = { product_id: string; sort_order: number | null };
+
+async function activeProducts(): Promise<ProductRow[]> {
+  const { data, error } = await supabaseAdmin().from("products").select("product_id, sort_order").eq("is_active", true).order("sort_order");
+  if (error) throw new Error(error.message);
+  return data ?? [];
+}
+
+function labelsFrom(products: ProductRow[], campaignId: string, productNames: unknown, preview: unknown): { candyNames: string[]; badgeUrl: string | null } {
+  return {
+    candyNames: products.flatMap((product) => {
+      const flavour = flavourForSort(product.sort_order);
+      return flavour ? [customerCandyName(productNames, product.product_id, flavour)] : [];
+    }),
+    badgeUrl: emailBadgeUrl(appUrl(), campaignId, preview),
+  };
+}
+
+async function fundraiserLabels(campaignId: string, productNames: unknown, preview: unknown) {
+  return labelsFrom(await activeProducts(), campaignId, productNames, preview);
 }
